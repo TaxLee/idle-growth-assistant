@@ -1,0 +1,20 @@
+@import 'tailwindcss' source('./');
+
+@theme {
+  --font-sans: system-ui, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-slate-950 font-sans text-slate-100;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-sky-300);
+    outline-offset: 3px;
+  }
+}

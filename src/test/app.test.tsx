@@ -1,0 +1,28 @@
+// @vitest-environment jsdom
+
+import { cleanup, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, expect, test } from 'vitest'
+import { App } from '../app/App'
+
+afterEach(cleanup)
+
+test('直接进入记录页时显示对应标题并标记当前导航', () => {
+  render(
+    <MemoryRouter initialEntries={['/records']}>
+      <App />
+    </MemoryRouter>,
+  )
+
+  const heading = within(screen.getByRole('main')).getByRole('heading', {
+    level: 1,
+  })
+  expect(heading.textContent).toBe('记录')
+
+  const navigation = screen.getByRole('navigation', { name: '主导航' })
+  const currentLink = within(navigation).getByRole('link', {
+    name: '记录',
+    current: 'page',
+  })
+  expect(currentLink.getAttribute('href')).toBe('/records')
+})

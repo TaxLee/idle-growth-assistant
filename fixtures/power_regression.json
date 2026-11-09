@@ -1,0 +1,42 @@
+{
+  "notes": "Independently computed as Python arbitrary-precision int: powerRaw = level**3. These are potential power values for observed levels, NOT actual settled rewards.",
+  "aaDivisorRaw": "1000000000000000000",
+  "tDivisorRaw": "1000000000000000",
+  "cases": [
+    {
+      "id": "one_million",
+      "level": "1000000",
+      "powerRaw": "1000000000000000000"
+    },
+    {
+      "id": "eight_million",
+      "level": "8000000",
+      "powerRaw": "512000000000000000000"
+    },
+    {
+      "id": "current_nov3",
+      "level": "5654365",
+      "powerRaw": "180780473172831077125"
+    },
+    {
+      "id": "oct19_old_end",
+      "level": "8939000",
+      "powerRaw": "714277240019000000000"
+    },
+    {
+      "id": "oct23_observed",
+      "level": "7250010",
+      "powerRaw": "381079701877175001000"
+    },
+    {
+      "id": "oct27_observed",
+      "level": "7414690",
+      "powerRaw": "407642067043464709000"
+    },
+    {
+      "id": "nov1_observed",
+      "level": "8287337",
+      "powerRaw": "569173928513536181753"
+    }
+  ]
+}
