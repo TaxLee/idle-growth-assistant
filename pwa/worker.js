@@ -1,0 +1,61 @@
+/* global self, caches, Request, URL, fetch */
+// The production build substitutes its revision and integrity-checked resource list.
+const cachePrefix = 'idle-growth-assistant:shell:'
+const cacheName = cachePrefix + '__REVISION__'
+const entries = __PRECACHE_ENTRIES__ // eslint-disable-line no-undef
+const assets = new Set(entries.map(([path]) => path))
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(cacheName)
+      try {
+        // addAll commits the batch atomically. Integrity also rejects a 200 SPA fallback.
+        await cache.addAll(
+          entries.map(
+            ([path, integrity]) =>
+              new Request(path, {
+                integrity,
+                cache: 'reload',
+                redirect: 'error',
+              }),
+          ),
+        )
+      } catch (error) {
+        await caches.delete(cacheName)
+        throw error
+      }
+    })(),
+  )
+})
+
+// The browser activates an update after every client using the old worker closes.
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      const keys = await caches.keys()
+      await Promise.all(
+        keys
+          .filter((key) => key.startsWith(cachePrefix) && key !== cacheName)
+          .map((key) => caches.delete(key)),
+      )
+      await self.clients.claim()
+    })(),
+  )
+})
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event
+  const url = new URL(request.url)
+  if (request.method !== 'GET' || url.origin !== self.location.origin) return
+  const path =
+    request.mode === 'navigate' && !url.pathname.split('/').pop().includes('.')
+      ? '/index.html'
+      : url.pathname
+  if (!assets.has(path)) return
+  event.respondWith(
+    caches
+      .open(cacheName)
+      .then(async (cache) => (await cache.match(path)) ?? fetch(request)),
+  )
+})

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import 'fake-indexeddb/auto'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test } from 'vitest'
@@ -7,14 +8,14 @@ import { App } from '../app/App'
 
 afterEach(cleanup)
 
-test('直接进入记录页时显示对应标题并标记当前导航', () => {
+test('直接进入记录页时显示对应标题并标记当前导航', async () => {
   render(
     <MemoryRouter initialEntries={['/records']}>
       <App />
     </MemoryRouter>,
   )
 
-  const heading = within(screen.getByRole('main')).getByRole('heading', {
+  const heading = await within(screen.getByRole('main')).findByRole('heading', {
     level: 1,
   })
   expect(heading.textContent).toBe('记录')

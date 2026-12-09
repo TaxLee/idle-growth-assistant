@@ -1,0 +1,1343 @@
+{
+  "sourceSha256": "948c48b991a0381300324578a18cd102600075197e45b4eb8e3f77432a0bbca8",
+  "codeSha256": "1bcfa5fbb96ff95e2f4701aa88e2471a4f78d68d11cf857ab20486d6b40d617a",
+  "codeFiles": [
+    "scripts/backtest.mjs",
+    "src/domain/cycles.ts",
+    "src/domain/environments.ts",
+    "src/domain/history.ts",
+    "src/domain/historyTime.ts",
+    "src/domain/power.ts",
+    "src/domain/realms.ts",
+    "src/domain/timeline.ts",
+    "src/forecast/backtest.ts",
+    "src/forecast/estimate.ts",
+    "src/forecast/predict.ts",
+    "src/forecast/rates.ts",
+    "src/forecast/types.ts",
+    "src/import/csv.ts",
+    "src/import/records.ts"
+  ],
+  "observations": 335,
+  "cycles": 17,
+  "zone": "Asia/Shanghai",
+  "knownEvents": [
+    "confirmed-history:2026-10-19:realm"
+  ],
+  "settings": {
+    "windowHours": 48,
+    "minSpanHours": 6,
+    "minPairMinutes": 10,
+    "staleHours": 72,
+    "highRiskHours": 72,
+    "highRiskLevelFactor": 1.5
+  },
+  "policy": {
+    "horizonsHours": [
+      12,
+      24,
+      48
+    ],
+    "maxBracketHours": 24,
+    "etaLevelStep": "1000000",
+    "modes": [
+      "AUTO",
+      "RECENT",
+      "SEGMENT_AVG",
+      "HISTORICAL"
+    ]
+  },
+  "summary": [
+    {
+      "mode": "AUTO",
+      "horizon": 12,
+      "candidates": 335,
+      "scored": 249,
+      "coverage": 0.7432835820895523,
+      "reasons": {
+        "no_prediction": 23,
+        "interpolated": 249,
+        "no_followup": 4,
+        "conditions_changed": 32,
+        "wide_bracket": 27
+      },
+      "maeLevel": 27525.325301204837,
+      "maePowerAa": 2.2844757208189566,
+      "maeEtaHours": null,
+      "levelBands": {
+        "<1M": {
+          "candidates": 23,
+          "scored": 0,
+          "coverage": 0,
+          "reasons": {
+            "no_prediction": 20,
+            "wide_bracket": 2,
+            "conditions_changed": 1
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": null
+        },
+        "1–5M": {
+          "candidates": 191,
+          "scored": 169,
+          "coverage": 0.8848167539267016,
+          "reasons": {
+            "interpolated": 169,
+            "no_followup": 1,
+            "conditions_changed": 10,
+            "no_prediction": 3,
+            "wide_bracket": 8
+          },
+          "maeLevel": 29104.65680473374,
+          "maePowerAa": 1.0414403700015378,
+          "maeEtaHours": null
+        },
+        "5–10M": {
+          "candidates": 96,
+          "scored": 70,
+          "coverage": 0.7291666666666666,
+          "reasons": {
+            "conditions_changed": 16,
+            "interpolated": 70,
+            "wide_bracket": 9,
+            "no_followup": 1
+          },
+          "maeLevel": 24688.385714285716,
+          "maePowerAa": 4.542727264607469,
+          "maeEtaHours": null
+        },
+        "≥10M": {
+          "candidates": 25,
+          "scored": 10,
+          "coverage": 0.4,
+          "reasons": {
+            "interpolated": 10,
+            "wide_bracket": 8,
+            "conditions_changed": 5,
+            "no_followup": 2
+          },
+          "maeLevel": 20693.2,
+          "maePowerAa": 7.4840123431137595,
+          "maeEtaHours": null
+        }
+      }
+    },
+    {
+      "mode": "RECENT",
+      "horizon": 12,
+      "candidates": 335,
+      "scored": 236,
+      "coverage": 0.7044776119402985,
+      "reasons": {
+        "no_prediction": 36,
+        "interpolated": 236,
+        "no_followup": 4,
+        "conditions_changed": 32,
+        "wide_bracket": 27
+      },
+      "maeLevel": 24320.4279661017,
+      "maePowerAa": 2.0263033508876105,
+      "maeEtaHours": null,
+      "levelBands": {
+        "<1M": {
+          "candidates": 23,
+          "scored": 0,
+          "coverage": 0,
+          "reasons": {
+            "no_prediction": 20,
+            "wide_bracket": 2,
+            "conditions_changed": 1
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": null
+        },
+        "1–5M": {
+          "candidates": 191,
+          "scored": 161,
+          "coverage": 0.8429319371727748,
+          "reasons": {
+            "interpolated": 161,
+            "no_followup": 1,
+            "conditions_changed": 10,
+            "no_prediction": 11,
+            "wide_bracket": 8
+          },
+          "maeLevel": 25874.91925465838,
+          "maePowerAa": 0.827408703088432,
+          "maeEtaHours": null
+        },
+        "5–10M": {
+          "candidates": 96,
+          "scored": 65,
+          "coverage": 0.6770833333333334,
+          "reasons": {
+            "conditions_changed": 16,
+            "interpolated": 65,
+            "wide_bracket": 9,
+            "no_prediction": 5,
+            "no_followup": 1
+          },
+          "maeLevel": 21028.107692307698,
+          "maePowerAa": 4.156225633555399,
+          "maeEtaHours": null
+        },
+        "≥10M": {
+          "candidates": 25,
+          "scored": 10,
+          "coverage": 0.4,
+          "reasons": {
+            "interpolated": 10,
+            "wide_bracket": 8,
+            "conditions_changed": 5,
+            "no_followup": 2
+          },
+          "maeLevel": 20693.2,
+          "maePowerAa": 7.4840123431137595,
+          "maeEtaHours": null
+        }
+      },
+      "commonOrigins": {
+        "candidates": 236,
+        "scored": 236,
+        "coverage": 1,
+        "reasons": {
+          "interpolated": 236
+        },
+        "maeLevel": 24320.4279661017,
+        "maePowerAa": 2.0263033508876105,
+        "maeEtaHours": null
+      }
+    },
+    {
+      "mode": "SEGMENT_AVG",
+      "horizon": 12,
+      "candidates": 335,
+      "scored": 249,
+      "coverage": 0.7432835820895523,
+      "reasons": {
+        "no_prediction": 23,
+        "interpolated": 249,
+        "no_followup": 4,
+        "conditions_changed": 32,
+        "wide_bracket": 27
+      },
+      "maeLevel": 38921.016064257,
+      "maePowerAa": 3.686491592051822,
+      "maeEtaHours": null,
+      "levelBands": {
+        "<1M": {
+          "candidates": 23,
+          "scored": 0,
+          "coverage": 0,
+          "reasons": {
+            "no_prediction": 20,
+            "wide_bracket": 2,
+            "conditions_changed": 1
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": null
+        },
+        "1–5M": {
+          "candidates": 191,
+          "scored": 169,
+          "coverage": 0.8848167539267016,
+          "reasons": {
+            "interpolated": 169,
+            "no_followup": 1,
+            "conditions_changed": 10,
+            "no_prediction": 3,
+            "wide_bracket": 8
+          },
+          "maeLevel": 38936.6923076923,
+          "maePowerAa": 1.4952434452082521,
+          "maeEtaHours": null
+        },
+        "5–10M": {
+          "candidates": 96,
+          "scored": 70,
+          "coverage": 0.7291666666666666,
+          "reasons": {
+            "conditions_changed": 16,
+            "interpolated": 70,
+            "wide_bracket": 9,
+            "no_followup": 1
+          },
+          "maeLevel": 37686.70000000001,
+          "maePowerAa": 6.779710961155862,
+          "maeEtaHours": null
+        },
+        "≥10M": {
+          "candidates": 25,
+          "scored": 10,
+          "coverage": 0.4,
+          "reasons": {
+            "interpolated": 10,
+            "wide_bracket": 8,
+            "conditions_changed": 5,
+            "no_followup": 2
+          },
+          "maeLevel": 47296.3,
+          "maePowerAa": 19.06604968997986,
+          "maeEtaHours": null
+        }
+      },
+      "commonOrigins": {
+        "candidates": 236,
+        "scored": 236,
+        "coverage": 1,
+        "reasons": {
+          "interpolated": 236
+        },
+        "maeLevel": 36343.84745762711,
+        "maePowerAa": 3.505548909942624,
+        "maeEtaHours": null
+      }
+    },
+    {
+      "mode": "HISTORICAL",
+      "horizon": 12,
+      "candidates": 335,
+      "scored": 0,
+      "coverage": 0,
+      "reasons": {
+        "no_prediction": 272,
+        "no_followup": 4,
+        "conditions_changed": 32,
+        "wide_bracket": 27
+      },
+      "maeLevel": null,
+      "maePowerAa": null,
+      "maeEtaHours": null,
+      "levelBands": {
+        "<1M": {
+          "candidates": 23,
+          "scored": 0,
+          "coverage": 0,
+          "reasons": {
+            "no_prediction": 20,
+            "wide_bracket": 2,
+            "conditions_changed": 1
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": null
+        },
+        "1–5M": {
+          "candidates": 191,
+          "scored": 0,
+          "coverage": 0,
+          "reasons": {
+            "no_prediction": 172,
+            "no_followup": 1,
+            "conditions_changed": 10,
+            "wide_bracket": 8
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": null
+        },
+        "5–10M": {
+          "candidates": 96,
+          "scored": 0,
+          "coverage": 0,
+          "reasons": {
+            "conditions_changed": 16,
+            "no_prediction": 70,
+            "wide_bracket": 9,
+            "no_followup": 1
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": null
+        },
+        "≥10M": {
+          "candidates": 25,
+          "scored": 0,
+          "coverage": 0,
+          "reasons": {
+            "no_prediction": 10,
+            "wide_bracket": 8,
+            "conditions_changed": 5,
+            "no_followup": 2
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": null
+        }
+      }
+    },
+    {
+      "mode": "AUTO",
+      "horizon": 24,
+      "candidates": 335,
+      "scored": 220,
+      "coverage": 0.6567164179104478,
+      "reasons": {
+        "no_prediction": 23,
+        "interpolated": 218,
+        "no_followup": 5,
+        "conditions_changed": 45,
+        "wide_bracket": 42,
+        "exact": 2
+      },
+      "maeLevel": 53719.37272727273,
+      "maePowerAa": 4.8066720142616735,
+      "maeEtaHours": null,
+      "levelBands": {
+        "<1M": {
+          "candidates": 23,
+          "scored": 0,
+          "coverage": 0,
+          "reasons": {
+            "no_prediction": 20,
+            "wide_bracket": 2,
+            "conditions_changed": 1
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": null
+        },
+        "1–5M": {
+          "candidates": 191,
+          "scored": 157,
+          "coverage": 0.8219895287958116,
+          "reasons": {
+            "interpolated": 156,
+            "no_followup": 2,
+            "conditions_changed": 14,
+            "no_prediction": 3,
+            "wide_bracket": 15,
+            "exact": 1
+          },
+          "maeLevel": 54899.44585987261,
+          "maePowerAa": 2.302179519663432,
+          "maeEtaHours": null
+        },
+        "5–10M": {
+          "candidates": 96,
+          "scored": 59,
+          "coverage": 0.6145833333333334,
+          "reasons": {
+            "conditions_changed": 23,
+            "interpolated": 58,
+            "wide_bracket": 13,
+            "no_followup": 1,
+            "exact": 1
+          },
+          "maeLevel": 50914.542372881355,
+          "maePowerAa": 10.57950759915114,
+          "maeEtaHours": null
+        },
+        "≥10M": {
+          "candidates": 25,
+          "scored": 4,
+          "coverage": 0.16,
+          "reasons": {
+            "interpolated": 4,
+            "wide_bracket": 12,
+            "conditions_changed": 7,
+            "no_followup": 2
+          },
+          "maeLevel": 48772.75,
+          "maePowerAa": 17.958677550123003,
+          "maeEtaHours": null
+        }
+      }
+    },
+    {
+      "mode": "RECENT",
+      "horizon": 24,
+      "candidates": 335,
+      "scored": 209,
+      "coverage": 0.6238805970149254,
+      "reasons": {
+        "no_prediction": 34,
+        "interpolated": 207,
+        "no_followup": 5,
+        "conditions_changed": 45,
+        "wide_bracket": 42,
+        "exact": 2
+      },
+      "maeLevel": 47806.43540669858,
+      "maePowerAa": 4.1489539391250005,
+      "maeEtaHours": null,
+      "levelBands": {
+        "<1M": {
+          "candidates": 23,
+          "scored": 0,
+          "coverage": 0,
+          "reasons": {
+            "no_prediction": 20,
+            "wide_bracket": 2,
+            "conditions_changed": 1
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": null
+        },
+        "1–5M": {
+          "candidates": 191,
+          "scored": 150,
+          "coverage": 0.7853403141361257,
+          "reasons": {
+            "interpolated": 149,
+            "no_followup": 2,
+            "conditions_changed": 14,
+            "no_prediction": 10,
+            "wide_bracket": 15,
+            "exact": 1
+          },
+          "maeLevel": 49495.68666666668,
+          "maePowerAa": 1.8451490990553314,
+          "maeEtaHours": null
+        },
+        "5–10M": {
+          "candidates": 96,
+          "scored": 55,
+          "coverage": 0.5729166666666666,
+          "reasons": {
+            "conditions_changed": 23,
+            "interpolated": 54,
+            "wide_bracket": 13,
+            "no_followup": 1,
+            "no_prediction": 4,
+            "exact": 1
+          },
+          "maeLevel": 43129.109090909085,
+          "maePowerAa": 9.427714513060609,
+          "maeEtaHours": null
+        },
+        "≥10M": {
+          "candidates": 25,
+          "scored": 4,
+          "coverage": 0.16,
+          "reasons": {
+            "interpolated": 4,
+            "wide_bracket": 12,
+            "conditions_changed": 7,
+            "no_followup": 2
+          },
+          "maeLevel": 48772.75,
+          "maePowerAa": 17.958677550123003,
+          "maeEtaHours": null
+        }
+      },
+      "commonOrigins": {
+        "candidates": 209,
+        "scored": 209,
+        "coverage": 1,
+        "reasons": {
+          "interpolated": 207,
+          "exact": 2
+        },
+        "maeLevel": 47806.43540669858,
+        "maePowerAa": 4.1489539391250005,
+        "maeEtaHours": null
+      }
+    },
+    {
+      "mode": "SEGMENT_AVG",
+      "horizon": 24,
+      "candidates": 335,
+      "scored": 220,
+      "coverage": 0.6567164179104478,
+      "reasons": {
+        "no_prediction": 23,
+        "interpolated": 218,
+        "no_followup": 5,
+        "conditions_changed": 45,
+        "wide_bracket": 42,
+        "exact": 2
+      },
+      "maeLevel": 73431.63636363637,
+      "maePowerAa": 7.033531273498297,
+      "maeEtaHours": null,
+      "levelBands": {
+        "<1M": {
+          "candidates": 23,
+          "scored": 0,
+          "coverage": 0,
+          "reasons": {
+            "no_prediction": 20,
+            "wide_bracket": 2,
+            "conditions_changed": 1
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": null
+        },
+        "1–5M": {
+          "candidates": 191,
+          "scored": 157,
+          "coverage": 0.8219895287958116,
+          "reasons": {
+            "interpolated": 156,
+            "no_followup": 2,
+            "conditions_changed": 14,
+            "no_prediction": 3,
+            "wide_bracket": 15,
+            "exact": 1
+          },
+          "maeLevel": 72674.36942675164,
+          "maePowerAa": 3.193033977350578,
+          "maeEtaHours": null
+        },
+        "5–10M": {
+          "candidates": 96,
+          "scored": 59,
+          "coverage": 0.6145833333333334,
+          "reasons": {
+            "conditions_changed": 23,
+            "interpolated": 58,
+            "wide_bracket": 13,
+            "no_followup": 1,
+            "exact": 1
+          },
+          "maeLevel": 73537,
+          "maePowerAa": 14.837347601828112,
+          "maeEtaHours": null
+        },
+        "≥10M": {
+          "candidates": 25,
+          "scored": 4,
+          "coverage": 0.16,
+          "reasons": {
+            "interpolated": 4,
+            "wide_bracket": 12,
+            "conditions_changed": 7,
+            "no_followup": 2
+          },
+          "maeLevel": 101600.25,
+          "maePowerAa": 42.6667593044314,
+          "maeEtaHours": null
+        }
+      },
+      "commonOrigins": {
+        "candidates": 209,
+        "scored": 209,
+        "coverage": 1,
+        "reasons": {
+          "interpolated": 207,
+          "exact": 2
+        },
+        "maeLevel": 68556.1866028708,
+        "maePowerAa": 6.493016317268816,
+        "maeEtaHours": null
+      }
+    },
+    {
+      "mode": "HISTORICAL",
+      "horizon": 24,
+      "candidates": 335,
+      "scored": 0,
+      "coverage": 0,
+      "reasons": {
+        "no_prediction": 243,
+        "no_followup": 5,
+        "conditions_changed": 45,
+        "wide_bracket": 42
+      },
+      "maeLevel": null,
+      "maePowerAa": null,
+      "maeEtaHours": null,
+      "levelBands": {
+        "<1M": {
+          "candidates": 23,
+          "scored": 0,
+          "coverage": 0,
+          "reasons": {
+            "no_prediction": 20,
+            "wide_bracket": 2,
+            "conditions_changed": 1
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": null
+        },
+        "1–5M": {
+          "candidates": 191,
+          "scored": 0,
+          "coverage": 0,
+          "reasons": {
+            "no_prediction": 160,
+            "no_followup": 2,
+            "conditions_changed": 14,
+            "wide_bracket": 15
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": null
+        },
+        "5–10M": {
+          "candidates": 96,
+          "scored": 0,
+          "coverage": 0,
+          "reasons": {
+            "conditions_changed": 23,
+            "no_prediction": 59,
+            "wide_bracket": 13,
+            "no_followup": 1
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": null
+        },
+        "≥10M": {
+          "candidates": 25,
+          "scored": 0,
+          "coverage": 0,
+          "reasons": {
+            "no_prediction": 4,
+            "wide_bracket": 12,
+            "conditions_changed": 7,
+            "no_followup": 2
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": null
+        }
+      }
+    },
+    {
+      "mode": "AUTO",
+      "horizon": 48,
+      "candidates": 335,
+      "scored": 190,
+      "coverage": 0.5671641791044776,
+      "reasons": {
+        "no_prediction": 25,
+        "interpolated": 189,
+        "conditions_changed": 75,
+        "wide_bracket": 37,
+        "exact": 1,
+        "no_followup": 8
+      },
+      "maeLevel": 103529.35263157895,
+      "maePowerAa": 10.407632568432636,
+      "maeEtaHours": null,
+      "levelBands": {
+        "<1M": {
+          "candidates": 23,
+          "scored": 0,
+          "coverage": 0,
+          "reasons": {
+            "no_prediction": 20,
+            "wide_bracket": 2,
+            "conditions_changed": 1
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": null
+        },
+        "1–5M": {
+          "candidates": 191,
+          "scored": 144,
+          "coverage": 0.7539267015706806,
+          "reasons": {
+            "interpolated": 144,
+            "conditions_changed": 27,
+            "no_prediction": 5,
+            "wide_bracket": 15
+          },
+          "maeLevel": 107355.70138888895,
+          "maePowerAa": 5.828629623810821,
+          "maeEtaHours": null
+        },
+        "5–10M": {
+          "candidates": 96,
+          "scored": 40,
+          "coverage": 0.4166666666666667,
+          "reasons": {
+            "conditions_changed": 38,
+            "interpolated": 39,
+            "exact": 1,
+            "wide_bracket": 15,
+            "no_followup": 3
+          },
+          "maeLevel": 96340.22500000002,
+          "maePowerAa": 23.99774491718263,
+          "maeEtaHours": null
+        },
+        "≥10M": {
+          "candidates": 25,
+          "scored": 6,
+          "coverage": 0.24,
+          "reasons": {
+            "wide_bracket": 5,
+            "interpolated": 6,
+            "conditions_changed": 9,
+            "no_followup": 5
+          },
+          "maeLevel": 59624.5,
+          "maePowerAa": 29.702954247689597,
+          "maeEtaHours": null
+        }
+      }
+    },
+    {
+      "mode": "RECENT",
+      "horizon": 48,
+      "candidates": 335,
+      "scored": 180,
+      "coverage": 0.5373134328358209,
+      "reasons": {
+        "no_prediction": 35,
+        "interpolated": 179,
+        "conditions_changed": 75,
+        "wide_bracket": 37,
+        "exact": 1,
+        "no_followup": 8
+      },
+      "maeLevel": 91882.63888888886,
+      "maePowerAa": 8.660387141778363,
+      "maeEtaHours": null,
+      "levelBands": {
+        "<1M": {
+          "candidates": 23,
+          "scored": 0,
+          "coverage": 0,
+          "reasons": {
+            "no_prediction": 20,
+            "wide_bracket": 2,
+            "conditions_changed": 1
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": null
+        },
+        "1–5M": {
+          "candidates": 191,
+          "scored": 136,
+          "coverage": 0.7120418848167539,
+          "reasons": {
+            "interpolated": 136,
+            "conditions_changed": 27,
+            "no_prediction": 13,
+            "wide_bracket": 15
+          },
+          "maeLevel": 96879.93382352943,
+          "maePowerAa": 4.584684708485697,
+          "maeEtaHours": null
+        },
+        "5–10M": {
+          "candidates": 96,
+          "scored": 38,
+          "coverage": 0.3958333333333333,
+          "reasons": {
+            "conditions_changed": 38,
+            "interpolated": 37,
+            "exact": 1,
+            "wide_bracket": 15,
+            "no_followup": 3,
+            "no_prediction": 2
+          },
+          "maeLevel": 79090.97368421055,
+          "maePowerAa": 19.924601044208245,
+          "maeEtaHours": null
+        },
+        "≥10M": {
+          "candidates": 25,
+          "scored": 6,
+          "coverage": 0.24,
+          "reasons": {
+            "wide_bracket": 5,
+            "interpolated": 6,
+            "conditions_changed": 9,
+            "no_followup": 5
+          },
+          "maeLevel": 59624.5,
+          "maePowerAa": 29.702954247689597,
+          "maeEtaHours": null
+        }
+      },
+      "commonOrigins": {
+        "candidates": 180,
+        "scored": 180,
+        "coverage": 1,
+        "reasons": {
+          "interpolated": 179,
+          "exact": 1
+        },
+        "maeLevel": 91882.63888888886,
+        "maePowerAa": 8.660387141778363,
+        "maeEtaHours": null
+      }
+    },
+    {
+      "mode": "SEGMENT_AVG",
+      "horizon": 48,
+      "candidates": 335,
+      "scored": 190,
+      "coverage": 0.5671641791044776,
+      "reasons": {
+        "no_prediction": 25,
+        "interpolated": 189,
+        "conditions_changed": 75,
+        "wide_bracket": 37,
+        "exact": 1,
+        "no_followup": 8
+      },
+      "maeLevel": 138884.47894736842,
+      "maePowerAa": 15.535287477437414,
+      "maeEtaHours": null,
+      "levelBands": {
+        "<1M": {
+          "candidates": 23,
+          "scored": 0,
+          "coverage": 0,
+          "reasons": {
+            "no_prediction": 20,
+            "wide_bracket": 2,
+            "conditions_changed": 1
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": null
+        },
+        "1–5M": {
+          "candidates": 191,
+          "scored": 144,
+          "coverage": 0.7539267015706806,
+          "reasons": {
+            "interpolated": 144,
+            "conditions_changed": 27,
+            "no_prediction": 5,
+            "wide_bracket": 15
+          },
+          "maeLevel": 136993.11805555553,
+          "maePowerAa": 7.514502451943887,
+          "maeEtaHours": null
+        },
+        "5–10M": {
+          "candidates": 96,
+          "scored": 40,
+          "coverage": 0.4166666666666667,
+          "reasons": {
+            "conditions_changed": 38,
+            "interpolated": 39,
+            "exact": 1,
+            "wide_bracket": 15,
+            "no_followup": 3
+          },
+          "maeLevel": 137457.55000000002,
+          "maePowerAa": 32.82798204587139,
+          "maeEtaHours": null
+        },
+        "≥10M": {
+          "candidates": 25,
+          "scored": 6,
+          "coverage": 0.24,
+          "reasons": {
+            "wide_bracket": 5,
+            "interpolated": 6,
+            "conditions_changed": 9,
+            "no_followup": 5
+          },
+          "maeLevel": 193790,
+          "maePowerAa": 92.74949763305554,
+          "maeEtaHours": null
+        }
+      },
+      "commonOrigins": {
+        "candidates": 180,
+        "scored": 180,
+        "coverage": 1,
+        "reasons": {
+          "interpolated": 179,
+          "exact": 1
+        },
+        "maeLevel": 129201.93888888891,
+        "maePowerAa": 14.072911767950071,
+        "maeEtaHours": null
+      }
+    },
+    {
+      "mode": "HISTORICAL",
+      "horizon": 48,
+      "candidates": 335,
+      "scored": 0,
+      "coverage": 0,
+      "reasons": {
+        "no_prediction": 215,
+        "conditions_changed": 75,
+        "wide_bracket": 37,
+        "no_followup": 8
+      },
+      "maeLevel": null,
+      "maePowerAa": null,
+      "maeEtaHours": null,
+      "levelBands": {
+        "<1M": {
+          "candidates": 23,
+          "scored": 0,
+          "coverage": 0,
+          "reasons": {
+            "no_prediction": 20,
+            "wide_bracket": 2,
+            "conditions_changed": 1
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": null
+        },
+        "1–5M": {
+          "candidates": 191,
+          "scored": 0,
+          "coverage": 0,
+          "reasons": {
+            "no_prediction": 149,
+            "conditions_changed": 27,
+            "wide_bracket": 15
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": null
+        },
+        "5–10M": {
+          "candidates": 96,
+          "scored": 0,
+          "coverage": 0,
+          "reasons": {
+            "conditions_changed": 38,
+            "no_prediction": 40,
+            "wide_bracket": 15,
+            "no_followup": 3
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": null
+        },
+        "≥10M": {
+          "candidates": 25,
+          "scored": 0,
+          "coverage": 0,
+          "reasons": {
+            "wide_bracket": 5,
+            "no_prediction": 6,
+            "conditions_changed": 9,
+            "no_followup": 5
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": null
+        }
+      }
+    },
+    {
+      "mode": "AUTO",
+      "horizon": "ETA",
+      "candidates": 335,
+      "scored": 213,
+      "coverage": 0.6358208955223881,
+      "reasons": {
+        "no_prediction": 23,
+        "interpolated": 213,
+        "conditions_changed": 56,
+        "wide_bracket": 41,
+        "no_followup": 2
+      },
+      "maeLevel": null,
+      "maePowerAa": null,
+      "maeEtaHours": 2.58674462324216,
+      "levelBands": {
+        "<1M": {
+          "candidates": 23,
+          "scored": 0,
+          "coverage": 0,
+          "reasons": {
+            "no_prediction": 20,
+            "wide_bracket": 2,
+            "conditions_changed": 1
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": null
+        },
+        "1–5M": {
+          "candidates": 191,
+          "scored": 151,
+          "coverage": 0.7905759162303665,
+          "reasons": {
+            "interpolated": 151,
+            "conditions_changed": 24,
+            "no_prediction": 3,
+            "wide_bracket": 13
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": 3.408592817473504
+        },
+        "5–10M": {
+          "candidates": 96,
+          "scored": 57,
+          "coverage": 0.59375,
+          "reasons": {
+            "conditions_changed": 25,
+            "wide_bracket": 14,
+            "interpolated": 57
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": 0.6176163674206488
+        },
+        "≥10M": {
+          "candidates": 25,
+          "scored": 5,
+          "coverage": 0.2,
+          "reasons": {
+            "wide_bracket": 12,
+            "conditions_changed": 6,
+            "interpolated": 5,
+            "no_followup": 2
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": 0.2149912738208611
+        }
+      }
+    },
+    {
+      "mode": "RECENT",
+      "horizon": "ETA",
+      "candidates": 335,
+      "scored": 201,
+      "coverage": 0.6,
+      "reasons": {
+        "no_prediction": 35,
+        "interpolated": 201,
+        "conditions_changed": 56,
+        "wide_bracket": 41,
+        "no_followup": 2
+      },
+      "maeLevel": null,
+      "maePowerAa": null,
+      "maeEtaHours": 2.633612144626489,
+      "levelBands": {
+        "<1M": {
+          "candidates": 23,
+          "scored": 0,
+          "coverage": 0,
+          "reasons": {
+            "no_prediction": 20,
+            "wide_bracket": 2,
+            "conditions_changed": 1
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": null
+        },
+        "1–5M": {
+          "candidates": 191,
+          "scored": 143,
+          "coverage": 0.7486910994764397,
+          "reasons": {
+            "interpolated": 143,
+            "conditions_changed": 24,
+            "no_prediction": 11,
+            "wide_bracket": 13
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": 3.485803261746192
+        },
+        "5–10M": {
+          "candidates": 96,
+          "scored": 53,
+          "coverage": 0.5520833333333334,
+          "reasons": {
+            "conditions_changed": 25,
+            "wide_bracket": 14,
+            "interpolated": 53,
+            "no_prediction": 4
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": 0.5624758164361231
+        },
+        "≥10M": {
+          "candidates": 25,
+          "scored": 5,
+          "coverage": 0.2,
+          "reasons": {
+            "wide_bracket": 12,
+            "conditions_changed": 6,
+            "interpolated": 5,
+            "no_followup": 2
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": 0.2149912738208611
+        }
+      },
+      "commonOrigins": {
+        "candidates": 201,
+        "scored": 201,
+        "coverage": 1,
+        "reasons": {
+          "interpolated": 201
+        },
+        "maeLevel": null,
+        "maePowerAa": null,
+        "maeEtaHours": 2.633612144626489
+      }
+    },
+    {
+      "mode": "SEGMENT_AVG",
+      "horizon": "ETA",
+      "candidates": 335,
+      "scored": 213,
+      "coverage": 0.6358208955223881,
+      "reasons": {
+        "no_prediction": 23,
+        "interpolated": 213,
+        "conditions_changed": 56,
+        "wide_bracket": 41,
+        "no_followup": 2
+      },
+      "maeLevel": null,
+      "maePowerAa": null,
+      "maeEtaHours": 4.949635630129019,
+      "levelBands": {
+        "<1M": {
+          "candidates": 23,
+          "scored": 0,
+          "coverage": 0,
+          "reasons": {
+            "no_prediction": 20,
+            "wide_bracket": 2,
+            "conditions_changed": 1
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": null
+        },
+        "1–5M": {
+          "candidates": 191,
+          "scored": 151,
+          "coverage": 0.7905759162303665,
+          "reasons": {
+            "interpolated": 151,
+            "conditions_changed": 24,
+            "no_prediction": 3,
+            "wide_bracket": 13
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": 6.4720678791367
+        },
+        "5–10M": {
+          "candidates": 96,
+          "scored": 57,
+          "coverage": 0.59375,
+          "reasons": {
+            "conditions_changed": 25,
+            "wide_bracket": 14,
+            "interpolated": 57
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": 1.1690501424172
+        },
+        "≥10M": {
+          "candidates": 25,
+          "scored": 5,
+          "coverage": 0.2,
+          "reasons": {
+            "wide_bracket": 12,
+            "conditions_changed": 6,
+            "interpolated": 5,
+            "no_followup": 2
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": 2.070856270011726
+        }
+      },
+      "commonOrigins": {
+        "candidates": 201,
+        "scored": 201,
+        "coverage": 1,
+        "reasons": {
+          "interpolated": 201
+        },
+        "maeLevel": null,
+        "maePowerAa": null,
+        "maeEtaHours": 5.137571271327485
+      }
+    },
+    {
+      "mode": "HISTORICAL",
+      "horizon": "ETA",
+      "candidates": 335,
+      "scored": 0,
+      "coverage": 0,
+      "reasons": {
+        "no_prediction": 236,
+        "conditions_changed": 56,
+        "wide_bracket": 41,
+        "no_followup": 2
+      },
+      "maeLevel": null,
+      "maePowerAa": null,
+      "maeEtaHours": null,
+      "levelBands": {
+        "<1M": {
+          "candidates": 23,
+          "scored": 0,
+          "coverage": 0,
+          "reasons": {
+            "no_prediction": 20,
+            "wide_bracket": 2,
+            "conditions_changed": 1
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": null
+        },
+        "1–5M": {
+          "candidates": 191,
+          "scored": 0,
+          "coverage": 0,
+          "reasons": {
+            "no_prediction": 154,
+            "conditions_changed": 24,
+            "wide_bracket": 13
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": null
+        },
+        "5–10M": {
+          "candidates": 96,
+          "scored": 0,
+          "coverage": 0,
+          "reasons": {
+            "conditions_changed": 25,
+            "wide_bracket": 14,
+            "no_prediction": 57
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": null
+        },
+        "≥10M": {
+          "candidates": 25,
+          "scored": 0,
+          "coverage": 0,
+          "reasons": {
+            "wide_bracket": 12,
+            "conditions_changed": 6,
+            "no_prediction": 5,
+            "no_followup": 2
+          },
+          "maeLevel": null,
+          "maePowerAa": null,
+          "maeEtaHours": null
+        }
+      }
+    }
+  ]
+}

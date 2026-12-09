@@ -1,9 +1,14 @@
-import { PagePlaceholder } from '../components/PagePlaceholder'
+import { Navigate, useSearchParams } from 'react-router'
+import { HistoryForecast } from '../components/forecast/HistoryForecast'
 
 export function ForecastPage() {
+  const [params] = useSearchParams()
+  if (params.get('view') === 'workbook')
+    return <Navigate to="/calculator" replace />
   return (
-    <PagePlaceholder title="预测">
-      <p>基于最后实测记录的增长估计和目标达成时间将在后续阶段上线。</p>
-    </PagePlaceholder>
+    <section aria-labelledby="forecast-title">
+      <h1 id="forecast-title">预测</h1>
+      <HistoryForecast />
+    </section>
   )
 }

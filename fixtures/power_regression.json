@@ -1,5 +1,5 @@
 {
-  "notes": "Independently computed as Python arbitrary-precision int: powerRaw = level**3. These are potential power values for observed levels, NOT actual settled rewards.",
+  "notes": "Independently computed as Python arbitrary-precision int: powerRaw = level**3. Cases with observedAt read the level from level_history_2026.txt at that source date and time. Values represent potential power, not settled rewards.",
   "aaDivisorRaw": "1000000000000000000",
   "tDivisorRaw": "1000000000000000",
   "cases": [
@@ -15,28 +15,51 @@
     },
     {
       "id": "current_nov3",
+      "observedAt": "2026.11.03 13:50",
       "level": "5654365",
       "powerRaw": "180780473172831077125"
     },
     {
       "id": "oct19_old_end",
+      "observedAt": "2026.10.19 12:00",
       "level": "8939000",
       "powerRaw": "714277240019000000000"
     },
     {
       "id": "oct23_observed",
+      "observedAt": "2026.10.23 14:24",
       "level": "7250010",
       "powerRaw": "381079701877175001000"
     },
     {
       "id": "oct27_observed",
+      "observedAt": "2026.10.27 15:22",
       "level": "7414690",
       "powerRaw": "407642067043464709000"
     },
     {
       "id": "nov1_observed",
+      "observedAt": "2026.11.01 21:48",
       "level": "8287337",
       "powerRaw": "569173928513536181753"
+    },
+    {
+      "id": "jul16_first_observation",
+      "observedAt": "2026.07.16 14:10",
+      "level": "1",
+      "powerRaw": "1"
+    },
+    {
+      "id": "nov7_observed",
+      "observedAt": "2026.11.07 10:54",
+      "level": "8614491",
+      "powerRaw": "639276683841241572771"
+    },
+    {
+      "id": "nov9_observed",
+      "observedAt": "2026.11.09 22:19",
+      "level": "6896850",
+      "powerRaw": "328059290864494125000"
     }
   ]
 }

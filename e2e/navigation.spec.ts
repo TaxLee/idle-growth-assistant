@@ -3,11 +3,14 @@ import { expect, test } from '@playwright/test'
 const routes = [
   { label: '记录', path: '/records' },
   { label: '预测', path: '/forecast' },
+  { label: '收益计算器', path: '/calculator' },
   { label: '攻略', path: '/guides' },
   { label: '概览', path: '/overview' },
 ]
 
-test('底部四页和顶栏设置均可进入，内容适配视口', async ({ page }, testInfo) => {
+test('五个主页面和顶栏设置均可进入，内容适配视口', async ({
+  page,
+}, testInfo) => {
   await page.goto('/')
   await expect(page).toHaveURL('/overview')
 
@@ -20,8 +23,8 @@ test('底部四页和顶栏设置均可进入，内容适配视口', async ({ pa
     header.getByRole('link', { name: '无限升级·成长助手' }),
   ).toBeInViewport()
   await expect(settings).toBeInViewport()
-  await expect(navigation.getByRole('link')).toHaveCount(4)
-  await expect(heading).toHaveText('概览')
+  await expect(navigation.getByRole('link')).toHaveCount(5)
+  await expect(heading).toHaveText('成长概览')
   await page.screenshot({ path: testInfo.outputPath('overview.png') })
 
   for (const { label, path } of routes) {
@@ -32,7 +35,7 @@ test('底部四页和顶栏设置均可进入，内容适配视口', async ({ pa
     expect(box?.height).toBeGreaterThanOrEqual(44)
     await link.click()
     await expect(page).toHaveURL(path)
-    await expect(heading).toHaveText(label)
+    await expect(heading).toHaveText(path === '/overview' ? '成长概览' : label)
     await expect(heading).toBeInViewport()
     await expect(link).toHaveAttribute('aria-current', 'page')
     const { clientWidth, scrollWidth } = await page.evaluate(() => ({
@@ -61,24 +64,76 @@ test('未知路径提供返回首页入口', async ({ page }) => {
   await expect(page.getByRole('heading', { name: '概览' })).toBeVisible()
 })
 
-test('键盘可以跳过顶栏并切换主导航', async ({ page }) => {
+test('键盘可以跳过顶栏并切换主导航', async ({ page, browserName }) => {
+  const next =
+    browserName === 'webkit' && process.platform === 'darwin'
+      ? 'Alt+Tab'
+      : 'Tab'
   await page.goto('/overview')
 
+  await expect(page.getByRole('link', { name: '添加首条记录' })).toBeVisible()
   const skipLink = page.getByRole('link', { name: '跳到主要内容' })
-  await page.keyboard.press('Tab')
+  await page.keyboard.press(next)
   await expect(skipLink).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('main')).toBeFocused()
 
-  await page.keyboard.press('Tab')
+  await page.keyboard.press(next)
+  await expect(page.getByRole('link', { name: '添加首条记录' })).toBeFocused()
+  await page.keyboard.press(next)
+  await expect(
+    page.getByRole('link', { name: '导入历史 TXT / CSV' }),
+  ).toBeFocused()
+  await page.keyboard.press(next)
+  await expect(page.getByRole('link', { name: '了解计算规则' })).toBeFocused()
+  const overviewLink = page.getByRole('link', { name: '概览', exact: true })
+  for (
+    let step = 0;
+    step < 30 &&
+    !(await overviewLink.evaluate((el) => el === document.activeElement));
+    step++
+  )
+    await page.keyboard.press(next)
   await expect(
     page.getByRole('link', { name: '概览', exact: true }),
   ).toBeFocused()
-  await page.keyboard.press('Tab')
+  await page.keyboard.press(next)
   await expect(
     page.getByRole('link', { name: '记录', exact: true }),
   ).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL('/records')
-  await expect(page.getByRole('heading', { name: '记录' })).toBeVisible()
+  await expect(page.getByRole('main')).toBeFocused()
+  await page.keyboard.press(next)
+  await expect(page.getByRole('link', { name: '快捷录入' })).toBeFocused()
+})
+
+test('晨雾渐彩贯穿全部页面和计算器视图', async ({ page }, testInfo) => {
+  const views = [
+    ['/overview', '.mist-level'],
+    ['/records', '#entry'],
+    ['/forecast', '[aria-labelledby="history-forecast-title"]'],
+    ['/forecast?view=workbook', '[aria-labelledby="observation-title"]'],
+    ['/guides', '[aria-label="检索攻略"]'],
+    ['/settings', '[aria-labelledby="backup-title"]'],
+    ['/missing-page', '[aria-labelledby="page-title"]'],
+  ] as const
+  for (const [url, selector] of views) {
+    await page.goto(url)
+    await expect(page.locator('html')).toHaveCSS('color-scheme', 'light')
+    await expect(page.locator('body')).toHaveCSS(
+      'background-color',
+      'rgb(239, 243, 250)',
+    )
+    const surface = page.locator(selector)
+    await expect(surface).toBeVisible()
+    await expect(surface).toHaveCSS('background-image', /gradient/)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCSS(
+      'color',
+      'rgb(21, 29, 45)',
+    )
+    await page.screenshot({
+      path: testInfo.outputPath(url.slice(1).replace('?view=', '-') + '.png'),
+    })
+  }
 })

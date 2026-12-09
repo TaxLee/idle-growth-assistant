@@ -19,10 +19,21 @@ export default defineConfig({
       name: 'desktop-1280',
       use: { viewport: { width: 1280, height: 800 } },
     },
+    ...(process.env.PLAYWRIGHT_WEBKIT === '1'
+      ? [
+          {
+            name: 'desktop-webkit',
+            grepInvert: /@chromium/,
+            use: {
+              browserName: 'webkit' as const,
+              viewport: { width: 1280, height: 800 },
+            },
+          },
+        ]
+      : []),
   ],
   webServer: {
-    command:
-      'npm run build && npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
+    command: 'npm run typecheck && node scripts/local-preview.mjs',
     url: baseURL,
   },
 })

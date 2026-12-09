@@ -1,12 +1,14 @@
 # 工程架构
 
-## M0 运行路径
+## 运行路径
 
-Vite 提供开发服务器和静态构建。`src/main.tsx` 挂载 React 和 `BrowserRouter`，`src/app/App.tsx` 组合共享布局及路由，`src/pages/` 通过 `src/components/` 显示各页占位说明。应用采用系统字体和随构建打包的 Tailwind 样式。生产托管时需为应用路由配置回退到 `index.html`，以支持直接打开或刷新子路径。
+Vite 提供开发服务器和静态构建。`src/app/main.tsx` 挂载 React 和 `BrowserRouter`，`src/app/App.tsx` 组合共享布局及路由，`src/pages/` 通过 `src/components/` 展示页面与录入控件。应用采用系统字体和随构建打包的 Tailwind 样式。生产托管时需为应用路由配置回退到 `index.html`，以支持直接打开或刷新子路径。
 
-`src/domain/power.ts` 只接收正整数 `bigint`，返回按等级立方计算的理论神力原始值。该模块可以在 Node 中独立调用。独立计算的回归样本以十进制字符串保存在 `fixtures/power_regression.json`，测试转换为 `bigint` 后比较精确值。
+`src/domain/power.ts` 提供等级文本解析、神力单位表、任意精度立方与向下取整的整数立方根。该模块可以在 Node 中独立调用。数学回归从 `fixtures/level_history_2026.txt` 读取指定观测的等级，与 `fixtures/power_regression.json` 中独立计算的精确值比较。构造等级单独覆盖单位门槛和无效输入。
 
-`src/storage/db.ts` 保留 Dexie 的数据库名并关闭自动打开。首个 schema、对象存储和读写入口随 M1 领域模型建立。
+记录页先生成 TXT/CSV 预览，确认后才通过 Dexie 写入。本地数据更新后重新计算周期与待核对边界。设置页调用版本化的备份与恢复接口。[数据模型与接口](data-model.md)
+
+记录编辑器在提交时核对数据库版本。同刻插入显式转生时，保存记录和调整顺序共用一笔事务。删除标记和完整来源随备份保留。概览通过 Dexie 的实时查询读取一致快照，按给定时刻生成观测窗口、环境段与统计。ECharts 按需加载，每段单独绘制，精确值仍由整数计算。
 
 ## 模块边界
 

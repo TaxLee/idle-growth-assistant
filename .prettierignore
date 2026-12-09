@@ -1,7 +1,6 @@
 # Keep the supplied specifications and source material byte-for-byte.
 AGENTS.md
-PROMPT_INIT.md
-README_如何启动Codex.md
+docs/PROMPT_INIT.md
 docs/PRD.md
 docs/PREDICTION_SPEC.md
 design/
@@ -11,3 +10,6 @@ dist/
 coverage/
 playwright-report/
 test-results/
+
+# Serialized by npm run backtest for byte-for-byte comparison.
+docs/backtest/summary.json
