@@ -13,8 +13,7 @@ export const HistorySummary = memo(function HistorySummary({
   grouping: ReturnType<typeof segmentCycles>
   onOpen: (r: EditorRequest) => void
 }) {
-  if (!grouping.observations.length)
-    return <p>尚无等级记录。记下现在的等级，或导入以前的记录。</p>
+  if (!grouping.observations.length) return <p>尚无等级记录。</p>
   const { cycles, suggestions } = grouping
   const observed = grouping.observations.filter((o) => o.time.timestamp <= asOf)
   const last = observed.at(-1)
@@ -27,7 +26,7 @@ export const HistorySummary = memo(function HistorySummary({
   const byId = new Map(grouping.observations.map((obs) => [obs.id, obs]))
   return (
     <>
-      {last ? (
+      {last && (
         <>
           <p className="text-xl text-slate-100">
             上次记录{' '}
@@ -40,8 +39,6 @@ export const HistorySummary = memo(function HistorySummary({
             {clock.format(last.time.timestamp)} · {history.settings.timeZone}
           </p>
         </>
-      ) : (
-        <p>目前只有未来日期的记录，请核对时间。</p>
       )}
       {futureCount > 0 && (
         <p className="text-amber-200">
@@ -60,8 +57,7 @@ export const HistorySummary = memo(function HistorySummary({
               const after = byId.get(suggestion.afterId)!
               return (
                 <li key={after.id} className="py-2 text-sm">
-                  <span className="font-medium text-slate-100">等级下降</span>
-                  <span className="ml-2">
+                  <span className="font-medium text-slate-100">
                     {clock.format(after.time.timestamp)}
                   </span>
                   <p>
@@ -73,13 +69,14 @@ export const HistorySummary = memo(function HistorySummary({
                     className="secondary mt-2"
                     onClick={() =>
                       onOpen({
-                        kind: 'rebirth',
+                        kind: 'level',
+                        prefillLevel: '1',
                         reset: after,
                         revision: history.revision,
                       })
                     }
                   >
-                    核对并标记转生
+                    补记 1 级
                   </button>
                 </li>
               )

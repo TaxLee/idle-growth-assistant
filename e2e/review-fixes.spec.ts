@@ -100,6 +100,7 @@ test('单独转生的实际结算在前后两轮均可查阅', async ({ page }) 
   await page.getByLabel('记录时间', { exact: true }).fill('2026-12-01T12:00')
   await page.getByLabel('等级', { exact: true }).fill('1')
   await page.getByRole('button', { name: '保存等级' }).click()
+  await page.getByRole('button', { name: '跳过', exact: true }).click()
   const one = page.getByRole('article', { name: '等级记录 1 级' })
   await expect(one).toBeVisible()
   await group.selectOption({ label: '第 1 轮' })
@@ -116,20 +117,20 @@ test('单独转生的实际结算在前后两轮均可查阅', async ({ page }) 
   )
 })
 
-test('示例逐项核对、无效预算、实测修订和跨设备合并', async ({
+test('空表单、无效预算、实测修订和跨设备合并', async ({
   page,
   browser,
   baseURL,
 }) => {
   await page.clock.setFixedTime(now)
   await page.goto('/calculator')
-  const save = page.getByRole('button', { name: '保存本次实测' })
+  const save = page.getByRole('button', { name: '保存本次记录' })
   await page.getByLabel('观测等级', { exact: true }).fill('123456')
   await expect(
-    page.getByLabel('将本次实测保存用于等级和神力预测'),
-  ).toBeDisabled()
+    page.getByRole('region', { name: '观测与经验收益' }).getByRole('checkbox'),
+  ).toHaveCount(0)
   await expect(save).toBeDisabled()
-  await expect(page.getByText('2026-12-02T09:27（示例值）')).toBeVisible()
+  await expect(page.getByLabel('转生时间（北京时间）')).toHaveValue('')
   const empty = JSON.parse((await exported(page)).toString())
   expect([empty.observations.length, empty.events.length]).toEqual([0, 0])
   async function enter(p: Page, hour: string, level: string) {
@@ -139,12 +140,23 @@ test('示例逐项核对、无效预算、实测修订和跨设备合并', async
       .getByLabel('观测时间（北京时间）')
       .fill('2026-12-01T' + hour + ':00')
     await p.getByLabel('观测等级', { exact: true }).fill(level)
+    await p.getByLabel('每分钟经验收益').fill('50')
+    for (const name of [
+      '经验',
+      '攻击力',
+      '物理／法术加成',
+      '暴击伤害',
+      '其他额外项',
+    ])
+      await p.getByLabel(name + '原值', { exact: true }).fill('100')
+    for (const name of ['攻击力', '物理／法术加成', '暴击伤害', '其他额外项'])
+      await p.getByLabel(name + '目标', { exact: true }).fill('100')
     await p.getByLabel('攻击力目标', { exact: true }).fill('10')
-    await expect(p.getByText('攻击力目标低于原值。')).toBeVisible()
-    await p.getByLabel(/我已逐项核对/).check()
-    await p.getByLabel('将本次实测保存用于等级和神力预测').check()
-    await p.getByRole('button', { name: '保存本次实测' }).click()
-    await expect(p.getByText(/实测等级与转生时间已保存/)).toBeVisible()
+    await expect(p.getByRole('region', { name: '计算结果' })).toContainText(
+      '攻击力目标低于原值。',
+    )
+    await p.getByRole('button', { name: '保存本次记录' }).click()
+    await expect(p.getByText(/本次实测已保存/)).toBeVisible()
   }
   async function merge(p: Page, bytes: Buffer) {
     await p.goto('/settings')
@@ -185,14 +197,23 @@ test('示例逐项核对、无效预算、实测修订和跨设备合并', async
   await expect(page.getByText(/原实测或核对输入已改变/)).toBeVisible()
   await expect(save).toBeDisabled()
   await page.getByLabel('观测等级', { exact: true }).fill('1200001')
-  await page.getByLabel('将本次实测保存用于等级和神力预测').check()
   await save.click()
-  await expect(page.getByText(/实测等级与转生时间已保存/)).toBeVisible()
+  await expect(page.getByText(/本次实测已保存/)).toBeVisible()
   await page.goto('/records')
-  await expect(corrected).toContainText('快照与记录一致')
-  await corrected.getByRole('button', { name: '查看来源' }).click()
-  await expect(corrected.getByText(/修订前实测/).first()).toContainText(
-    '1200000',
+  await expect(corrected).toContainText('每分钟经验 50')
+  await expect(
+    corrected.getByRole('link', { name: '重新核对实测' }),
+  ).toHaveCount(0)
+  const backup = JSON.parse((await exported(page)).toString())
+  expect(backup.observations).toContainEqual(
+    expect.objectContaining({
+      calculator: expect.objectContaining({ level: '1200001' }),
+      revisions: expect.arrayContaining([
+        expect.objectContaining({
+          row: expect.objectContaining({ level: '1200000' }),
+        }),
+      ]),
+    }),
   )
 })
 
@@ -202,6 +223,7 @@ test('手动等级与来源行核对后只开一轮，时区切换保留原记�
   await page.getByLabel('记录时间', { exact: true }).fill('2026-12-01T00:00')
   await page.getByLabel('等级', { exact: true }).fill('1')
   await page.getByRole('button', { name: '保存等级' }).click()
+  await page.getByRole('button', { name: '跳过', exact: true }).click()
   await expect(page.getByText(/转生已记录/)).toBeVisible()
   await page.getByLabel('历史文本').fill('2026.12.01\n00:00 1\n06:00 1000')
   await page.getByRole('button', { name: '预览导入' }).click()
@@ -212,8 +234,7 @@ test('手动等级与来源行核对后只开一轮，时区切换保留原记�
   await confirm.click()
   await expect(page.getByText('2 条等级记录 · 共 1 轮')).toBeVisible()
   const row = page.getByRole('article', { name: '等级记录 1 级' })
-  await row.getByRole('button', { name: '查看来源' }).click()
-  await expect(row).toContainText('第 2 行')
+  await expect(row.getByRole('button', { name: '查看来源' })).toHaveCount(0)
   await page.getByLabel('记录时间', { exact: true }).fill('2026-12-01T06:00')
   await page.getByLabel('等级', { exact: true }).fill('1000')
   await page.getByLabel('备注（可选）').fill('手动补充来源')
@@ -224,6 +245,9 @@ test('手动等级与来源行核对后只开一轮，时区切换保留原记�
   ).toContainText('手动补充来源')
   await expect(page.getByText('2 条等级记录 · 共 1 轮')).toBeVisible()
   const before = JSON.parse((await exported(page)).toString())
+  expect(before.sources[0].matches).toContainEqual(
+    expect.objectContaining({ line: 2 }),
+  )
   await page.getByLabel('默认历史与显示时区').selectOption('Asia/Tokyo')
   await page.getByRole('button', { name: '保存默认时区' }).click()
   await expect(page.getByText('已保存默认时区。')).toBeVisible()
@@ -288,48 +312,81 @@ test('概览列出同模型两轮速度、窗口和百分比', async ({ page }) 
   await expect(comparison).toContainText('2026-12-02 00:00 至 2026-12-02 06:00')
 })
 
-test('遗忘次元十阶段均能保存并重新筛选', async ({ page }) => {
-  await page.clock.setFixedTime(new Date('2026-12-09T10:00:00+08:00'))
-  await page.goto('/settings')
-  await page.getByRole('radio', { name: /跟随秘境/ }).check()
-  await page.getByRole('link', { name: '记录', exact: true }).click()
-  let n = 0
-  for (const family of ['异能', '虚无'])
-    for (const rank of ['I', 'II', 'III', 'IV', 'V']) {
-      const name = family + ' ' + rank
-      const level = String(101 + n)
-      await page.getByLabel('等级', { exact: true }).fill(level)
-      await page
-        .getByLabel('记录时间', { exact: true })
-        .fill('2026-12-08T10:' + String(n++).padStart(2, '0'))
-      await page.getByLabel('秘境名').selectOption('遗忘次元')
-      await page.getByLabel('遗忘次元阶段').selectOption(name)
-      const icon = page.locator('.stage-label img')
-      await expect(icon).toHaveAttribute(
-        'src',
-        new RegExp('forgotten-' + n + '-'),
-      )
-      await expect
-        .poll(() =>
-          icon.evaluate((img) => (img as HTMLImageElement).naturalWidth),
-        )
-        .toBe(256)
-      await page.getByRole('button', { name: '保存等级' }).click()
-      const skinId =
-        (family === '异能' ? 'ability-' : 'void-') + (((n - 1) % 5) + 1)
-      await expect(page.locator('html')).toHaveAttribute(
-        'data-realm-skin',
-        skinId,
-      )
-      await expect(page.locator('.skin-plane').last()).toHaveCSS(
-        'background-image',
-        new RegExp(skinId),
-      )
-      await expect(
-        page.getByRole('article', { name: '等级记录 ' + level + ' 级' }),
-      ).toContainText('遗忘次元 · ' + name)
-    }
-  await page.reload()
+test('旧档的遗忘次元十阶段仍可筛选，编辑等级保留原秘境', async ({ page }) => {
+  const doc = {
+    schemaVersion: 4,
+    settings: { timeZone: 'Asia/Shanghai' },
+    events: [],
+    sources: [],
+    deletions: [],
+    workspace: [],
+    observations: ['异能', '虚无'].flatMap((family, i) =>
+      ['I', 'II', 'III', 'IV', 'V'].map((rank, j) => ({
+        id: family + rank,
+        level: String(101 + i * 5 + j),
+        sequence: 0,
+        source: 'manual',
+        time: {
+          timestamp:
+            Date.parse('2026-12-08T10:00:00+08:00') + (i * 5 + j) * 60000,
+          precision: 'minute',
+          timeZone: 'Asia/Shanghai',
+        },
+        observedRealm: '遗忘次元 · ' + family + ' ' + rank,
+      })),
+    ),
+  }
+  await restore(page, Buffer.from(JSON.stringify(doc)))
+  await page.goto('/records')
   await page.getByLabel('按类型筛选').selectOption('realm')
   await expect(page.getByRole('article')).toHaveCount(10)
+  const row = page.getByRole('article', { name: '等级记录 110 级' })
+  await row.getByRole('button', { name: '编辑' }).click()
+  await page.getByLabel('等级', { exact: true }).fill('111')
+  await page.getByRole('button', { name: '保存修改' }).click()
+  await expect(
+    page.getByRole('article', { name: '等级记录 111 级' }),
+  ).toContainText('遗忘次元 · 虚无 V')
+})
+test('恢复计算器截图草稿后保存，记录显示属性值，备份保留相符的截图原文', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(now)
+  const initial = JSON.parse((await exported(page)).toString())
+  const fields = {
+    level: '100000',
+    observedAt: '2026-12-08T09:00',
+    'current.attack': '100',
+    'current.bonus': '80',
+    'ocr.attack': JSON.stringify([['攻击力', '100.00', '面板1.PNG']]),
+    'ocr.bonus': JSON.stringify([
+      ['物理加成', '100.00', '面板1.PNG'],
+      ['法术加成', '75.00', '面板2.PNG'],
+    ]),
+  }
+  await restore(
+    page,
+    Buffer.from(
+      JSON.stringify({
+        ...initial,
+        schemaVersion: 10,
+        forecastChecks: [],
+        workspace: Object.entries(fields).map(([id, value]) => ({ id, value })),
+      }),
+    ),
+  )
+  await page.goto('/calculator')
+  await page.getByLabel('攻击力原值', { exact: true }).fill('101')
+  await page.getByRole('button', { name: '保存本次记录' }).click()
+  await expect(page.getByText('本次实测已保存。')).toBeVisible()
+  await page.goto('/records')
+  const row = page.getByRole('article', { name: '等级记录 100,000 级' })
+  await expect(row).toContainText('物理／法术加成 80')
+  await expect(row).not.toContainText('面板1.PNG')
+  const backup = JSON.parse((await exported(page)).toString())
+  expect(backup.observations[0].source).toBe('manual')
+  expect(Object.keys(backup.observations[0].attributeOcr)).toEqual(['bonus'])
+  expect(backup.observations[0].attributeOcr.bonus.text).toContain(
+    '面板1.PNG · 物理加成 100.00%',
+  )
 })

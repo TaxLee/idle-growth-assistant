@@ -111,3 +111,34 @@ it('写入失败后点重试并马上关闭页面，下次可从原值补写最�
   await recoverPageWrites()
   expect((await db.workspace.get('level'))?.value).toBe('42')
 })
+
+it('格式损坏的手动参数单独显示，读取、改目标和备份保留原草稿', async () => {
+  const { exportBackup } = await import('./backup')
+  const { migrateBackup } = await import('./validation')
+  const legacy = { id: 'prediction.windowHours', value: { hours: 12 } }
+  await db.workspace.bulkPut([
+    { id: 'prediction.level', value: '14000000' },
+    legacy as unknown as import('./workspace').WorkspaceRow,
+  ])
+  const store = new WorkspaceStore()
+  const stop = store.start()
+  try {
+    await vi.waitFor(() => expect(store.getSnapshot().ready).toBe(true))
+    const draft = store.getSnapshot().values
+    expect(draft['prediction.level']).toBe('14000000')
+    expect(draft['prediction.windowHours']).toContain('{"hours":12}')
+    expect(store.getSnapshot().error).toBe('')
+    store.write({ 'prediction.level': '15000000' })
+    await vi.waitFor(() => expect(store.getSnapshot().saving).toBe(false))
+    expect(await db.workspace.get('prediction.windowHours')).toEqual(legacy)
+    const json = JSON.parse(await exportBackup())
+    expect(json.workspace).toContainEqual(legacy)
+    const restored = migrateBackup(json)
+    expect(restored.workspace).toContainEqual({
+      id: 'prediction.windowHours',
+      value: draft['prediction.windowHours'],
+    })
+  } finally {
+    stop()
+  }
+})

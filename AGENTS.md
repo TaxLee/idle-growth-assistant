@@ -29,7 +29,7 @@ If requirements conflict, explain the conflict in `docs/DECISIONS.md` and favor 
 - `2026-10-19` is a **date-precision** change to 遗忘 IV; exact change time is unknown. Do not fabricate midnight as the timestamp.
 - No confirmed level-to-EXP curve, rebirth bonus formula, offline multiplier, or upgrade cost function. No invented optimization or confidence intervals.
 - Historical timestamps default to configurable `Asia/Shanghai`; never implicitly interpret source text using the runtime machine timezone.
-- Predictions start from the **last observation**, not an inferred current level. Explain model, samples, environment and extrapolation risk. Backtests must be walk-forward without future leakage.
+- Predictions start from the **last observation**, not an inferred current level. Keep model, sample, environment and extrapolation details in developer diagnostics. Player screens show the result, units and actions. Backtests must be walk-forward without future leakage.
 
 ## 4. Engineering baseline
 

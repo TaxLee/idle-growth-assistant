@@ -1,4 +1,4 @@
-import { versionAt } from '../domain/history'
+import { recordsBeforeDeletion, versionAt } from '../domain/history'
 import { segmentCycles, type EnvironmentSegment } from '../domain/cycles'
 import {
   compareTimed,
@@ -8,14 +8,22 @@ import {
 import { dateBounds, localDate } from '../domain/historyTime'
 import { integerCubeRoot, powerFromLevel } from '../domain/power'
 import { estimateRate, projectForecast } from './predict'
-import type { ForecastHistory, ForecastMode } from './types'
+import type { ForecastHistory, ForecastMode, RateEstimate } from './types'
 
 const hour = 3_600_000
 export const evaluationPolicy = {
   horizonsHours: [12, 24, 48],
   maxBracketHours: 24,
   etaLevelStep: '1000000',
-  modes: ['AUTO', 'RECENT', 'SEGMENT_AVG', 'HISTORICAL'] as const,
+  modes: [
+    'AUTO',
+    'AUTO_BASELINE',
+    'LATEST_ADJACENT',
+    'UNIMODAL_TAIL',
+    'RECENT',
+    'SEGMENT_AVG',
+    'HISTORICAL',
+  ] as const,
 }
 
 type Mode = Exclude<ForecastMode, 'MANUAL_SCENARIO'>
@@ -98,12 +106,14 @@ function intervenes(event: HistoryEvent, origin: Observation, target: number) {
   )
 }
 
-export interface EvaluationRow {
+export interface EvaluationRow<M extends string = Mode> {
+  cycleId?: string
+  environmentKey: string
   originId: string
   originAt: number
   originLevel: string
   levelBand: string
-  mode: Mode
+  mode: M
   modelId?: string
   horizon: number | 'ETA'
   status: Reason | Label['kind']
@@ -127,7 +137,30 @@ function recordedPosition<T extends HistoryEvent | Observation>(row: T): T {
   return row
 }
 
-export function runBacktest(history: ForecastHistory) {
+export function runBacktest(
+  history: ForecastHistory,
+  modes: readonly Mode[] = evaluationPolicy.modes,
+) {
+  return evaluateModels(history, (prefix, origin) =>
+    modes.map((mode) => ({
+      mode,
+      estimate: estimateRate(prefix, origin.time.timestamp, {
+        mode,
+        through: origin,
+      }),
+    })),
+  )
+}
+
+/** All models at an origin receive the same historical prefix. Labels are used only after fitting. */
+export function evaluateModels<M extends string>(
+  history: ForecastHistory,
+  fit: (
+    prefix: ForecastHistory,
+    origin: Observation,
+  ) => readonly { mode: M; estimate: RateEstimate }[],
+  powerMetric: 'continuous' | 'level-cube' = 'continuous',
+) {
   const { observations, trends: segments } = segmentCycles(
     history.observations,
     history.events,
@@ -148,7 +181,7 @@ export function runBacktest(history: ForecastHistory) {
         history.events.map(recordedPosition),
       ).observations
     : observations
-  const rows: EvaluationRow[] = []
+  const rows: EvaluationRow<M>[] = []
   for (const origin of origins) {
     const start = origin.time.timestamp
     const segment = segmentOf.get(origin.id)
@@ -169,15 +202,17 @@ export function runBacktest(history: ForecastHistory) {
         if (!prior) {
           // A legacy edit can move a former prefix row beyond this cutoff.
           // Without its prior timestamp even membership in the prefix is unknown.
-          revisedPrefix = true
+          if (row.firstKnownAt === undefined || row.firstKnownAt <= start)
+            revisedPrefix = true
           return []
         }
         return visible(prior) ? [prior] : []
       })
     }
+    const available = recordsBeforeDeletion(history, start)
     const prefix = {
-      observations: replay(history.observations, atOrigin),
-      events: replay(history.events, atEvent),
+      observations: replay(available.observations, atOrigin),
+      events: replay(available.events, atEvent),
     }
     const historicalOrigin = prefix.observations.find((o) => o.id === origin.id)
     const level = BigInt(historicalOrigin?.level ?? origin.level)
@@ -210,9 +245,10 @@ export function runBacktest(history: ForecastHistory) {
           : timeLabel(segment.observations, end),
       }
     })
-    for (const mode of evaluationPolicy.modes) {
-      const estimate = estimateRate(prefix, start, { mode, through: origin })
+    for (const { mode, estimate } of fit(prefix, origin)) {
       const base = {
+        cycleId: estimate.currentCycleId,
+        environmentKey: JSON.stringify(estimate.eventIds),
         originId: origin.id,
         originAt: start,
         originLevel: String(level),
@@ -254,8 +290,9 @@ export function runBacktest(history: ForecastHistory) {
           kind: 'hours',
           hours: horizon,
         })
-        const row: EvaluationRow = {
+        const row: EvaluationRow<M> = {
           ...base,
+          modelId: projected.modelId,
           horizon,
           status: typeof label === 'string' ? label : 'no_prediction',
         }
@@ -269,7 +306,11 @@ export function runBacktest(history: ForecastHistory) {
               BigInt(projected.estimatedLevel) - integerCubeRoot(label.raw),
             ),
           )
-          const delta = BigInt(projected.estimatedPowerRaw) - label.raw
+          const delta =
+            powerMetric === 'level-cube'
+              ? BigInt(projected.levelPowerRaw!) -
+                powerFromLevel(integerCubeRoot(label.raw))
+              : BigInt(projected.estimatedPowerRaw) - label.raw
           const scale = 10n ** 18n
           const errorPowerAa = Math.abs(
             Number(delta / scale) + Number(delta % scale) / 1e18,
@@ -285,7 +326,7 @@ export function runBacktest(history: ForecastHistory) {
         kind: 'level',
         level: targetLevel.toString(),
       })
-      const row: EvaluationRow = {
+      const row: EvaluationRow<M> = {
         ...base,
         horizon: 'ETA',
         targetLevel: targetLevel.toString(),
@@ -304,14 +345,14 @@ export function runBacktest(history: ForecastHistory) {
   return rows
 }
 
-function addBracket(row: EvaluationRow, label: Label) {
+function addBracket(row: EvaluationRow<string>, label: Label) {
   row.leftId = label.left.id
   row.rightId = label.right.id
   row.bracketHours =
     (label.right.time.timestamp - label.left.time.timestamp) / hour
 }
 
-export function summarizeEvaluations(rows: EvaluationRow[]) {
+export function summarizeEvaluations(rows: EvaluationRow<string>[]) {
   const reasons: Record<string, number> = {}
   for (const row of rows) reasons[row.status] = (reasons[row.status] ?? 0) + 1
   const scored = (reasons.exact ?? 0) + (reasons.interpolated ?? 0)

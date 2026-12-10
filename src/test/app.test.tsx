@@ -15,9 +15,12 @@ test('直接进入记录页时显示对应标题并标记当前导航', async ()
     </MemoryRouter>,
   )
 
-  const heading = await within(screen.getByRole('main')).findByRole('heading', {
-    level: 1,
-  })
+  const heading = await within(await screen.findByRole('main')).findByRole(
+    'heading',
+    {
+      level: 1,
+    },
+  )
   expect(heading.textContent).toBe('记录')
 
   const navigation = screen.getByRole('navigation', { name: '主导航' })

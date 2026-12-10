@@ -1,15 +1,29 @@
+import type { AuthorPrior, PriorEvidence } from './authorPrior'
 import type { EnvironmentState } from '../domain/environments'
-import type { HistoryEvent, Observation } from '../domain/history'
+import type { Deletion, HistoryEvent, Observation } from '../domain/history'
 
 export interface ForecastHistory {
   observations: readonly Observation[]
   events: readonly HistoryEvent[]
+  deletions?: readonly Deletion[]
 }
 
 export type ForecastMode =
-  'AUTO' | 'RECENT' | 'SEGMENT_AVG' | 'HISTORICAL' | 'MANUAL_SCENARIO'
+  | 'AUTO'
+  | 'AUTO_BASELINE'
+  | 'LATEST_ADJACENT'
+  | 'UNIMODAL_TAIL'
+  | 'RECENT'
+  | 'SEGMENT_AVG'
+  | 'HISTORICAL'
+  | 'MANUAL_SCENARIO'
 export type ModelId =
+  | 'author_adaptive_v1'
+  | 'latest_interval_v1'
+  | 'short_interval_median_v1'
   | 'recent_theil_sen_v1'
+  | 'unimodal_tail_v1'
+  | 'latest_adjacent_median_v1'
   | 'segment_average_v1'
   | 'historical_same_context_v1'
   | 'manual_scenario_v1'
@@ -31,6 +45,8 @@ export const defaultForecastSettings: Readonly<ForecastSettings> =
     highRiskLevelFactor: 1.5,
   })
 export interface ForecastOptions extends Partial<ForecastSettings> {
+  /** Explicit dependency. Historical evaluators can inject only a frozen training prefix. */
+  prior?: AuthorPrior
   mode?: ForecastMode
   manualRateAaPerDay?: number
   /** Optional inclusive position in source order at the cutoff millisecond. */
@@ -44,8 +60,11 @@ export type ForecastQuery =
   | { kind: 'time'; timestamp: number }
 
 export interface RateCandidate {
+  priorEvidence?: PriorEvidence
   modelId: ModelId
+  intervalRate?: { gainRaw: string; elapsedMs: number }
   rateAaPerDay?: number
+  slopeAaPerDaySquared?: number
   reason: string
   observationIds: string[]
   cycleIds: string[]
@@ -57,6 +76,11 @@ export interface RateCandidate {
 }
 
 export interface RateEstimate {
+  authorReference?: { version: string; coverage: string }
+  priorEvidence?: PriorEvidence
+  /** AUTO's fixed-time fit when its selection differs from the target/ETA fit. */
+  timed?: RateEstimate
+  intervalRate?: RateCandidate['intervalRate']
   status: 'ok' | 'stale' | 'insufficient_data' | 'invalid_input'
   asOf: number
   stale: boolean
@@ -64,6 +88,7 @@ export interface RateEstimate {
   mode: ForecastMode
   modelId?: ModelId
   rateAaPerDay?: number
+  slopeAaPerDaySquared?: number
   lastObservedAt?: number
   lastObservedLevel?: string
   lastObservationId?: string
@@ -87,10 +112,15 @@ export interface ForecastResult extends RateEstimate {
   estimatedAt?: number
   etaHours?: number
   reached?: boolean
+  unreachable?: boolean
+  maximumLevel?: string
   targetLevel?: string
   targetPowerRaw?: string
   estimatedLevel?: string
   continuousLevel?: number
+  /** Theoretical power displayed for the projected integer game level. */
+  levelPowerRaw?: string
+  /** Continuous-model projection, floored to whole raw units for historical replay. */
   estimatedPowerRaw?: string
   estimatedPowerAa?: string
 }

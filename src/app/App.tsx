@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { liveQuery } from 'dexie'
-import { db } from '../storage/db'
+import { playerDatabase, useSlot } from './useSlot'
+import { SlotProvider } from './SlotProvider'
 import {
   Link,
   Navigate,
@@ -10,56 +11,38 @@ import {
   Routes,
   useLocation,
 } from 'react-router'
-import { CalculatorPage } from '../pages/CalculatorPage'
-import { ForecastPage } from '../pages/ForecastPage'
-import { GuidesPage } from '../pages/GuidesPage'
-import { NotFoundPage } from '../pages/NotFoundPage'
-import { OverviewPage } from '../pages/OverviewPage'
-import { RecordsPage } from '../pages/RecordsPage'
+import { primaryRoutes } from './routes'
 import { SettingsPage } from '../pages/SettingsPage'
-
-import { Icon, type IconName } from '../components/Icon'
+import { NotFoundPage } from '../pages/NotFoundPage'
+import { Icon } from '../components/Icon'
 import { RealmSkinEffect } from './RealmSkinEffect'
 import { LocalWorkspace } from './LocalWorkspace'
 
-const primaryRoutes = [
-  { path: '/overview', icon: 'overview', label: '概览', Page: OverviewPage },
-  { path: '/records', icon: 'records', label: '记录', Page: RecordsPage },
-  { path: '/forecast', icon: 'forecast', label: '预测', Page: ForecastPage },
-  {
-    path: '/calculator',
-    icon: 'calculator',
-    label: '收益计算器',
-    Page: CalculatorPage,
-  },
-  { path: '/guides', icon: 'guides', label: '攻略', Page: GuidesPage },
-] satisfies {
-  path: string
-  icon: IconName
-  label: string
-  Page: typeof OverviewPage
-}[]
-
 function LocalStatus() {
+  const slot = useSlot()
+  const { id } = slot
+  const database = playerDatabase(slot)
   const [status, setStatus] = useState('读取中')
   useEffect(() => {
     const sub = liveQuery(() =>
-      db.transaction(
+      database.transaction(
         'r',
-        db.observations,
-        db.events,
-        async () => (await db.observations.count()) + (await db.events.count()),
+        database.observations,
+        database.events,
+        async () =>
+          (await database.observations.count()) +
+          (await database.events.count()),
       ),
     ).subscribe({
-      next: (n) => setStatus(`本机 · ${n} 条记录`),
+      next: (n) => setStatus(`${n} 条记录`),
       error: () => setStatus('存储不可用'),
     })
     return () => sub.unsubscribe()
-  }, [])
+  }, [database])
   return (
     <span className="local-status">
       <Icon name="storage" />
-      {status}
+      档位 {id} · {status}
     </span>
   )
 }
@@ -84,7 +67,7 @@ function AppLayout() {
       </a>
       <header className="app-header">
         <Link
-          to="/overview"
+          to="/calculator"
           className="brand"
           aria-label="无限升级·成长助手"
           aria-describedby="brand-credit"
@@ -128,15 +111,17 @@ function AppLayout() {
 
 export function App() {
   return (
-    <Routes>
-      <Route element={<AppLayout />}>
-        <Route index element={<Navigate to="/overview" replace />} />
-        {primaryRoutes.map(({ path, Page }) => (
-          <Route key={path} path={path} element={<Page />} />
-        ))}
-        <Route path="/settings" element={<SettingsPage />} />
-        <Route path="*" element={<NotFoundPage />} />
-      </Route>
-    </Routes>
+    <SlotProvider>
+      <Routes>
+        <Route element={<AppLayout />}>
+          <Route index element={<Navigate to="/calculator" replace />} />
+          {primaryRoutes.map(({ path, Page }) => (
+            <Route key={path} path={path} element={<Page />} />
+          ))}
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Routes>
+    </SlotProvider>
   )
 }

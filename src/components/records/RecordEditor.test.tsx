@@ -19,52 +19,34 @@ const history: Snapshot = {
   events: [],
   sources: [],
   deletions: [],
+  balances: [],
   observations: [
     { id: 'high', time, sequence: 2, source: 'manual', level: '4517809' },
     { id: 'one', time, sequence: 4, source: 'manual', level: '1' },
   ],
 }
 
-it('从待核对边界进入表单定位同刻顺序，转生预览可取消，确认后才写入', async () => {
-  const onSaved = vi.fn()
-  vi.mocked(saveRecord).mockImplementation(async (row) => row)
+it('补记下降前的 1 级在同一等级面板调整时间与记录顺序', () => {
+  const reset = history.observations[0]
   render(
     <RecordEditor
       history={history}
-      request={{ kind: 'rebirth', reset: history.observations[1], revision: 7 }}
+      request={{ kind: 'level', prefillLevel: '1', reset, revision: 7 }}
       focus
       onOpen={vi.fn()}
-      onSaved={onSaved}
+      onSaved={vi.fn()}
     />,
   )
-  expect(document.activeElement).toBe(screen.getByLabelText('转生时间'))
+  expect(document.activeElement).toBe(
+    screen.getByLabelText('等级', { exact: true }),
+  )
+  expect(
+    (screen.getByLabelText('等级', { exact: true }) as HTMLInputElement).value,
+  ).toBe('1')
   expect(
     (screen.getByLabelText('同一时刻的记录顺序') as HTMLSelectElement).value,
-  ).toBe('one')
-  expect(
-    (screen.getByLabelText('转生前的最终等级（可选）') as HTMLInputElement)
-      .value,
-  ).toBe('')
-  fireEvent.change(screen.getByLabelText('实际结算神力（可选）'), {
-    target: { value: '1 AA' },
-  })
-  fireEvent.click(screen.getByRole('button', { name: '预览转生' }))
-  expect(screen.getByRole('status').textContent).toContain(
-    '与同一时刻的 1 级记录属于同一轮',
-  )
-  expect(saveRecord).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: '确认转生' }))
-  await waitFor(() => expect(onSaved).toHaveBeenCalledOnce())
-  expect(saveRecord).toHaveBeenCalledWith(
-    expect.objectContaining({
-      type: 'rebirth',
-      actualSettledPowerRaw: '1000000000000000000',
-    }),
-    expect.objectContaining({
-      expectedRevision: 7,
-      position: { beforeId: 'one' },
-    }),
-  )
+  ).toBe(reset.id)
+  expect(screen.queryByLabelText(/实际结算|购买|余额|秘境/)).toBeNull()
 })
 it('已有编辑表单遇到新版本会阻止写入，重新载入时读取最新记录', () => {
   const onOpen = vi.fn()
@@ -164,38 +146,6 @@ it('早上打开页面、下午保存时使用实际提交时刻，手填时刻�
     await waitFor(() => expect(saveRecord).toHaveBeenCalledTimes(2))
     expect(vi.mocked(saveRecord).mock.calls[1][0].time).toMatchObject({
       timestamp: at('10:00'),
-    })
-  } finally {
-    clock.mockRestore()
-  }
-})
-
-it('自动转生时刻取预览时刻，确认页面停留数小时也会保存已核对的边界', async () => {
-  const clock = vi.spyOn(Date, 'now')
-  const at = (local: string) =>
-    parseInstant('2026-12-08 ' + local, 'Asia/Shanghai').timestamp
-  try {
-    clock.mockReturnValue(at('09:00'))
-    vi.mocked(saveRecord).mockImplementation(async (r) => r)
-    render(
-      <RecordEditor
-        history={{ ...history, observations: [] }}
-        request={{ kind: 'rebirth' }}
-        focus
-        onOpen={vi.fn()}
-        onSaved={vi.fn()}
-      />,
-    )
-    clock.mockReturnValue(at('15:00'))
-    fireEvent.click(screen.getByRole('button', { name: '预览转生' }))
-    expect((screen.getByLabelText('转生时间') as HTMLInputElement).value).toBe(
-      '2026-12-08T15:00',
-    )
-    clock.mockReturnValue(at('18:00'))
-    fireEvent.click(screen.getByRole('button', { name: '确认转生' }))
-    await waitFor(() => expect(saveRecord).toHaveBeenCalledOnce())
-    expect(vi.mocked(saveRecord).mock.calls[0][0].time).toMatchObject({
-      timestamp: at('15:00'),
     })
   } finally {
     clock.mockRestore()

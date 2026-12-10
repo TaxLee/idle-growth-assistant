@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { runBacktest, summarizeEvaluations } from './backtest'
+import { predict } from './predict'
 import { parseInstant } from '../domain/historyTime'
 import type { HistoryEvent, Observation } from '../domain/history'
 const zone = 'Asia/Shanghai'
@@ -259,11 +260,21 @@ it('修正观测时刻后，仍能在原有切点回放；后移的拟合点不�
     (r) => r.originId === points[1].id && r.mode === 'AUTO' && r.horizon === 12,
   )
   expect(origin?.originAt).toBe(points[1].time.timestamp)
-  expect(origin?.modelId).toBe('segment_average_v1')
+  expect(origin?.modelId).toBe('latest_interval_v1')
   const later = rows.find(
     (r) => r.originId === points[2].id && r.mode === 'AUTO' && r.horizon === 12,
   )
-  expect(later?.modelId).toBe('recent_theil_sen_v1')
+  expect(later?.modelId).toBe('latest_interval_v1')
+  const q = { kind: 'hours', hours: 12 } as const
+  const t = points[2].time.timestamp
+  const original = predict({ observations: points, events: [] }, t, q, {
+    through: points[2],
+  })
+  const replayed = predict({ observations: altered, events: [] }, t, q, {
+    through: points[2],
+  })
+  expect(replayed.observationIds).toEqual([points[1].id, points[2].id])
+  expect(replayed.estimatedPowerRaw).toBe(original.estimatedPowerRaw)
 })
 
 it('旧版记录若已挪到截点之后且缺失旧值，不假设其原位置也在将来', () => {

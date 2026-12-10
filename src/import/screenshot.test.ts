@@ -1,5 +1,9 @@
 import { expect, it } from 'vitest'
-import { screenshotTime, screenshotLevel } from './screenshot'
+import {
+  screenshotTime,
+  screenshotLevel,
+  screenshotWorkbookRate,
+} from './screenshot'
 
 it('只采用带角色等级标签的唯一数值', () => {
   expect(screenshotLevel('名字[12345]\n等级 １３２８２９４\n先知大师3阶')).toBe(
@@ -29,4 +33,18 @@ it('优先图片时间，保留偏移，无有效属性时使用上传时刻', (
     timestamp: 2000,
     source: '上传时间',
   })
+})
+
+it('将截图经验拆为计算器的数值和单位，保留零值并拒绝未知单位', () => {
+  expect(screenshotWorkbookRate('62.54CC')).toEqual({
+    amount: '62.54',
+    unit: 'CC',
+  })
+  expect(screenshotWorkbookRate('92.62M')).toEqual({
+    amount: '92.62',
+    unit: 'M',
+  })
+  expect(screenshotWorkbookRate('0')).toEqual({ amount: '0', unit: '原始经验' })
+  expect(screenshotWorkbookRate('2.50ZZ')).toBeUndefined()
+  expect(screenshotWorkbookRate('')).toBeUndefined()
 })

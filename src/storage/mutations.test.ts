@@ -16,6 +16,7 @@ import {
   planImport,
   readHistory,
   saveRecord,
+  saveScreenshotObservation,
 } from './history'
 import { exportBackup, previewRestore, restoreBackup } from './backup'
 
@@ -89,7 +90,7 @@ it('编辑导入观测保留来源与原文，删除修订和日期级事件在�
   const a = create(),
     b = create(),
     p = await parse(text, true)
-  await commitImport(p, {}, a)
+  await commitImport(p, { asOf }, a)
   const [high, reset] = p.observations
   await expect(
     saveRecord(
@@ -114,14 +115,14 @@ it('编辑导入观测保留来源与原文，删除修订和日期级事件在�
   await deleteRecord(reset.id, 2, a)
   await deleteRecord(p.events[0].id, 3, a)
   expect(planImport(p, await readHistory(a)).deletedObservations).toBe(1)
-  expect(await commitImport(p, {}, a)).toEqual({
+  expect(await commitImport(p, { asOf }, a)).toEqual({
     addedObservations: 0,
     addedEvents: 0,
     addedSources: 0,
   })
   const json = await exportBackup(a),
     backup = JSON.parse(json)
-  expect(backup.schemaVersion).toBe(5)
+  expect(backup.schemaVersion).toBe(8)
   expect(backup.deletions).toHaveLength(2)
   expect((await previewRestore(json, 'empty', b)).deletions).toBe(2)
   await restoreBackup(json, 'empty', b)
@@ -138,7 +139,7 @@ it('删除标记与另一备份中的活动记录冲突，两个合并方向均�
     b = create(),
     fresh = create()
   const p = await parse(text)
-  await commitImport(p, {}, a)
+  await commitImport(p, { asOf }, a)
   await commitImport(p, {}, b)
   await deleteRecord(p.observations[0].id, 1, a)
   const active = await exportBackup(b),
@@ -165,7 +166,7 @@ it('删除标记与另一备份中的活动记录冲突，两个合并方向均�
 it('插入同刻转生可安放在两条观测之间，挤满时仅重排同刻且保持旧行的相对顺序', async () => {
   const a = create(),
     p = await parse(text)
-  await commitImport(p, {}, a)
+  await commitImport(p, { asOf }, a)
   const [high, reset] = p.observations
   const event: HistoryEvent = {
     id: 'manual-rebirth',
@@ -285,4 +286,75 @@ it('现有 Dexie v1 与 JSON v1 均无损迁移，删除表从空集开始', asy
   })
   await restoreBackup(backup, 'empty', b)
   expect(await exportBackup(a)).toBe(await exportBackup(b))
+})
+
+it('同一截图重试只写一次，另一张同刻的 1 级截图仍是独立源记录', async () => {
+  const database = create()
+  const row = {
+    ...observation,
+    source: 'screenshot' as const,
+    screenshotText: '原图',
+    level: '1',
+  }
+  const options = { asOf, expectedRevision: 0 }
+  const results = await Promise.all([
+    saveScreenshotObservation(
+      { ...row, id: 'screenshot:sha-a:time:1' },
+      options,
+      database,
+    ),
+    saveScreenshotObservation(
+      { ...row, id: 'screenshot:sha-a:time:1' },
+      options,
+      database,
+    ),
+  ])
+  expect(results.map((x) => x.created).sort()).toEqual([false, true])
+  await saveScreenshotObservation(
+    { ...row, id: 'screenshot:sha-b:time:1' },
+    { ...options, expectedRevision: 1 },
+    database,
+  )
+  const snapshot = await readHistory(database)
+  expect(snapshot.observations).toHaveLength(2)
+  expect(segmentCycles(snapshot.observations).cycles).toHaveLength(2)
+})
+
+it('同刻配对的一次补记在旧转生事件上保存，删除显式 1 级后仍能读取原实收和转生前等级', async () => {
+  const database = create(),
+    save = { asOf, mode: 'create' as const, position: 'last' as const }
+  const event = {
+    id: 'r',
+    sequence: 0,
+    type: 'rebirth' as const,
+    source: 'manual' as const,
+    time,
+    actualSettledPowerRaw: '0',
+    confirmedFinalLevel: '55',
+  }
+  await saveRecord(event, { ...save, expectedRevision: 0 }, database)
+  const row = await saveRecord(
+    { ...observation, level: '1' },
+    { ...save, expectedRevision: 1 },
+    database,
+  )
+  if (!('level' in row)) throw Error('等级未保存')
+  await saveRecord(
+    { ...row, confirmedFinalLevel: '99' },
+    { asOf: asOf + 1, expectedRevision: 2, mode: 'edit', position: 'keep' },
+    database,
+  )
+  await deleteRecord(row.id, 3, database, asOf + 2)
+  const snapshot = await readHistory(database)
+  expect(snapshot.events).toMatchObject([
+    {
+      id: 'r',
+      actualSettledPowerRaw: '0',
+      confirmedFinalLevel: '99',
+      revisions: [{ row: { confirmedFinalLevel: '55' } }],
+    },
+  ])
+  expect(
+    segmentCycles(snapshot.observations, snapshot.events).cycles,
+  ).toHaveLength(1)
 })

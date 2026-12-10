@@ -4,7 +4,7 @@
   "short_name": "成长助手",
   "description": "在本机记录等级、查看成长曲线并推算目标。",
   "lang": "zh-CN",
-  "start_url": "/overview",
+  "start_url": "/calculator",
   "scope": "/",
   "display": "standalone",
   "background_color": "#eff3fa",

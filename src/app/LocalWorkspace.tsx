@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { WorkspaceStore } from '../storage/workspaceStore'
 import { WorkspaceContext, useWorkspace } from './useWorkspace'
+import { playerDatabase, useSlot } from './useSlot'
 
 function WorkspaceContent({ children }: { children: ReactNode }) {
   const { ready, error, warning, retry } = useWorkspace()
@@ -27,7 +28,8 @@ function WorkspaceContent({ children }: { children: ReactNode }) {
 }
 
 export function LocalWorkspace({ children }: { children: ReactNode }) {
-  const [store] = useState(() => new WorkspaceStore())
+  const database = playerDatabase(useSlot())
+  const [store] = useState(() => new WorkspaceStore(database))
   useEffect(() => store.start(), [store])
   return (
     <WorkspaceContext.Provider value={store}>

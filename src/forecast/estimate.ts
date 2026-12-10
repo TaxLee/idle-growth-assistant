@@ -1,4 +1,10 @@
-import { historyAt } from '../domain/timeline'
+import { adaptiveFit } from './authorPrior'
+import {
+  guardedIntervalFit,
+  latestAdjacentFit,
+  unimodalTailCandidate,
+} from './legacy'
+import { timelineAt } from '../domain/timeline'
 import { parseLevel } from '../domain/power'
 import {
   candidate,
@@ -14,6 +20,7 @@ import {
   type ForecastOptions,
   type ForecastSettings,
   type RateEstimate,
+  type RateCandidate,
 } from './types'
 
 export function validInstant(value: number) {
@@ -24,7 +31,7 @@ export function estimateRate(
   history: ForecastHistory,
   asOf: number,
   options: ForecastOptions = {},
-  prepared?: ReturnType<typeof historyAt>,
+  prepared?: ReturnType<typeof timelineAt>,
 ): RateEstimate {
   const settings = { ...defaultForecastSettings }
   for (const name of Object.keys(settings) as (keyof ForecastSettings)[]) {
@@ -61,19 +68,26 @@ export function estimateRate(
       settings.highRiskHours <= 0 ||
       settings.highRiskLevelFactor <= 1
     )
-      throw new Error(
-        '预测参数无效。窗口与时长须为正数，点对间隔须非负，等级风险倍数须大于 1。',
-      )
+      throw new Error('估算参数无效，请核对输入或恢复默认设置。')
     if (
       ![
         'AUTO',
+        'AUTO_BASELINE',
         'RECENT',
+        'LATEST_ADJACENT',
+        'UNIMODAL_TAIL',
         'SEGMENT_AVG',
         'HISTORICAL',
         'MANUAL_SCENARIO',
       ].includes(mode)
     )
       throw new Error('无法识别预测模型。')
+    if (
+      mode === 'MANUAL_SCENARIO' &&
+      (!Number.isFinite(options.manualRateAaPerDay) ||
+        !(options.manualRateAaPerDay! > 0))
+    )
+      throw new Error('手动假设速率必须为大于零的有限数字。')
     if (
       options.through &&
       (!Number.isSafeInteger(options.through.sequence) ||
@@ -85,17 +99,29 @@ export function estimateRate(
       obs,
       context,
       grouping: { cycles, segments, trends, suggestions, observations: levels },
-    } = historyAt(
-      history.observations,
-      history.events,
-      asOf,
-      options.through,
-      prepared,
-    )
+    } = timelineAt(history, asOf, options.through, prepared)
     for (const row of obs)
       if (parseLevel(row.level).toString() !== row.level)
         throw new Error('观测等级格式无效，请核对原始记录。')
     result.excludedObservationCount = levels.length
+    if (mode === 'AUTO' && options.prior) {
+      const ranges: [number, number][] = []
+      for (const band of options.prior.bands) {
+        const last = ranges.at(-1)
+        if (last && last[1] + 1 === band.minLevel) last[1] = band.maxLevel
+        else ranges.push([band.minLevel, band.maxLevel])
+      }
+      const coverage = ranges
+        .map(([low, high]) =>
+          low === high
+            ? low.toLocaleString('zh-CN')
+            : low.toLocaleString('zh-CN') +
+              ' 至 ' +
+              high.toLocaleString('zh-CN'),
+        )
+        .join('、')
+      result.authorReference = { version: options.prior.version, coverage }
+    }
     const last = levels.at(-1)
     const current = cycles.at(-1)
     result.currentCycleId = current?.id
@@ -133,8 +159,10 @@ export function estimateRate(
         '本轮有待核实的等级下降。计算限于下降后的连续观测段，请核对记录。',
       )
     // All levels stay exact in storage and conversion. Model outputs must resolve adjacent integer levels.
-    if (BigInt(last.level) > BigInt(Number.MAX_SAFE_INTEGER))
-      throw new Error('等级超出模型能稳定分辨整数等级的数值范围。')
+    if (BigInt(last.level) > BigInt(Number.MAX_SAFE_INTEGER)) {
+      result.status = 'invalid_input'
+      return unavailable('等级超出模型能稳定分辨整数等级的数值范围。')
+    }
     const trustedCycles = new Set(
       cycles
         .filter(
@@ -172,86 +200,160 @@ export function estimateRate(
       '从最近一次记录起，按你填写的每日增长量估算。',
     )
     if (mode === 'MANUAL_SCENARIO') {
-      if (
-        !Number.isFinite(options.manualRateAaPerDay) ||
-        !(options.manualRateAaPerDay! > 0)
-      )
-        throw new Error('手动假设速率必须为大于零的有限数字。')
       manual.rateAaPerDay = options.manualRateAaPerDay
       result.candidates.push(manual)
     }
+    const adjacent =
+      mode === 'LATEST_ADJACENT' ? latestAdjacentFit(trend) : undefined
+    if (adjacent) result.candidates.push(adjacent)
+    const tail =
+      mode === 'UNIMODAL_TAIL' ? unimodalTailCandidate(trend) : undefined
+    if (tail) result.candidates.push(tail)
+    const adaptive =
+      mode === 'AUTO' && options.prior && !unresolvedDecline
+        ? adaptiveFit(
+            active,
+            options.prior,
+            prior,
+            recent.rateAaPerDay !== undefined ||
+              average.rateAaPerDay !== undefined,
+          )
+        : undefined
+    if (adaptive) result.candidates.unshift(adaptive)
     const selected =
-      mode === 'AUTO'
+      mode === 'AUTO' || mode === 'AUTO_BASELINE'
         ? result.candidates.find((c) => c.rateAaPerDay !== undefined)
         : {
+            LATEST_ADJACENT: adjacent,
+            UNIMODAL_TAIL: tail,
             RECENT: recent,
             SEGMENT_AVG: average,
             HISTORICAL: prior,
             MANUAL_SCENARIO: manual,
           }[mode]
-    if (!selected?.rateAaPerDay)
-      return unavailable(
-        selected?.reason ??
-          '记录不足，无法可靠估计。请补充当前环境的等级记录，或选择按自填速度估算。',
-      )
-    if (selected === prior)
-      result.warnings.push(
-        '这次估算参考了以前的转生记录。补记本轮等级后，结果会更贴近当前进度。',
-      )
-    if (selected === manual)
-      result.warnings.push('这次估算使用你填写的每日神力增长量。')
-    if (trend !== active && (selected === recent || selected === average)) {
-      const known = new Set(active.observations.map((o) => o.id))
-      if (selected.observationIds.some((id) => !known.has(id)))
-        result.warnings.push(
-          '部分样本未注明秘境。估算假设本轮在首次注明秘境前后持续增长。若期间切换过秘境，请补记切换时间。',
+    const guarded =
+      mode === 'AUTO' && adaptive?.modelId !== 'latest_interval_v1'
+        ? guardedIntervalFit(adaptive ? active : trend)
+        : undefined
+    const applyCandidate = (
+      selected: RateCandidate | undefined,
+    ): RateEstimate => {
+      const fitted = { ...result, warnings: [...result.warnings] }
+      if (selected?.rateAaPerDay === undefined) {
+        if (
+          mode === 'AUTO' &&
+          options.prior &&
+          !options.prior.bands.some(
+            (b) =>
+              b.minLevel <= Number(last.level) &&
+              Number(last.level) <= b.maxLevel,
+          )
         )
-    }
-    if (
-      recent.rateAaPerDay &&
-      average.rateAaPerDay &&
-      Math.max(
-        recent.rateAaPerDay / average.rateAaPerDay,
-        average.rateAaPerDay / recent.rateAaPerDay,
-      ) >= 3
-    )
-      result.warnings.push(
-        '近期增长速度与本段平均速度相差至少 3 倍。可以切换估算方式，对照两个结果。',
+          fitted.warnings.push(
+            '上次实测等级在作者基线覆盖范围之外，需要本机连续观测。',
+          )
+        fitted.warnings.push(
+          selected?.reason ??
+            '记录不足，无法可靠估计。请补充当前环境的等级记录，或选择按自填速度估算。',
+        )
+        return fitted
+      }
+      if (selected.priorEvidence) {
+        fitted.priorEvidence = selected.priorEvidence
+        if (selected.priorEvidence.band.basis === 'reset_span_average')
+          fitted.warnings.push(
+            '这个起点等级位于转生后的首段之内。样本只测得从 1 级到首条后续实测的整段均速，区间内各级的实际速度可能相差很大。',
+          )
+        fitted.warnings.push(
+          selected.priorEvidence.authorWeight === 1
+            ? '当前使用一名作者的等级历史作起步估算。你的秘境、强化和游玩节奏可能不同。'
+            : '本次估算结合作者基线与本机实测。新增本轮记录会更新速率。',
+        )
+      }
+      if (selected === prior)
+        fitted.warnings.push(
+          '这次估算参考了以前的转生记录。补记本轮等级后，结果会更贴近当前进度。',
+        )
+      if (selected === manual)
+        fitted.warnings.push('这次估算使用你填写的每日神力增长量。')
+      const withinRound =
+        selected === recent ||
+        selected === average ||
+        selected === adjacent ||
+        selected === guarded ||
+        selected === tail
+      if (trend !== active && withinRound) {
+        const known = new Set(active.observations.map((o) => o.id))
+        if (selected.observationIds.some((id) => !known.has(id)))
+          fitted.warnings.push(
+            '部分样本未注明秘境。估算假设本轮在首次注明秘境前后持续增长。若期间切换过秘境，请补记切换时间。',
+          )
+      }
+      if (
+        recent.rateAaPerDay &&
+        average.rateAaPerDay &&
+        Math.max(
+          recent.rateAaPerDay / average.rateAaPerDay,
+          average.rateAaPerDay / recent.rateAaPerDay,
+        ) >= 3
       )
-    result.modelId = selected.modelId
-    result.rateAaPerDay = selected.rateAaPerDay
-    result.observationIds = selected.observationIds
-    result.sourceCycleIds = selected.cycleIds
-    result.excludedObservationCount -= selected.observationIds.length
-    result.status = result.stale ? 'stale' : 'ok'
-    const previous = cycles.at(-2)
-    const previousSegment =
-      previous && segments.findLast((s) => s.cycleId === previous.id)
-    result.comparisonReason = !previous
-      ? '尚无上一轮记录。'
-      : selected !== recent && selected !== average
-        ? '当前模型没有可对照的轮内速度。'
-        : !previousSegment || !compatible(active, previousSegment)
-          ? '两轮的环境不同或缺少已确认的秘境、异能。'
-          : '轮内存在待核实的等级下降。'
-    if (
-      (selected === recent || selected === average) &&
-      previous?.status === 'completed' &&
-      previousSegment &&
-      compatible(active, previousSegment) &&
-      !unresolvedDecline &&
-      !previous.observations.some((o) => declines.has(o.id))
-    ) {
-      const baseline =
-        selected === recent
-          ? recentFit(previousSegment, settings)
-          : segmentAverage(previousSegment, settings.minSpanHours)
-      if (baseline.rateAaPerDay) {
-        result.previousComparable = baseline
-        delete result.comparisonReason
-      } else result.comparisonReason = '上一轮：' + baseline.reason
+        fitted.warnings.push(
+          '近期增长速度与本段平均速度相差至少 3 倍。可以切换估算方式，对照两个结果。',
+        )
+      fitted.intervalRate = selected.intervalRate
+      fitted.modelId = selected.modelId
+      fitted.rateAaPerDay = selected.rateAaPerDay
+      fitted.slopeAaPerDaySquared = selected.slopeAaPerDaySquared
+      fitted.observationIds = selected.observationIds
+      fitted.sourceCycleIds = selected.cycleIds
+      fitted.excludedObservationCount -= selected.observationIds.length
+      fitted.status = fitted.stale ? 'stale' : 'ok'
+      const previous = cycles.at(-2)
+      const previousSegment =
+        previous && segments.findLast((s) => s.cycleId === previous.id)
+      fitted.comparisonReason = !previous
+        ? '尚无上一轮记录。'
+        : !withinRound
+          ? '当前模型没有可对照的轮内速度。'
+          : !previousSegment || !compatible(active, previousSegment)
+            ? '两轮的环境不同或缺少已确认的秘境、异能。'
+            : '轮内存在待核实的等级下降。'
+      if (
+        withinRound &&
+        previous?.status === 'completed' &&
+        previousSegment &&
+        compatible(active, previousSegment) &&
+        !unresolvedDecline &&
+        !previous.observations.some((o) => declines.has(o.id))
+      ) {
+        const baseline =
+          selected === guarded
+            ? guardedIntervalFit(previousSegment)
+            : selected === recent
+              ? recentFit(previousSegment, settings)
+              : selected === adjacent
+                ? latestAdjacentFit(previousSegment)
+                : selected === tail
+                  ? unimodalTailCandidate(previousSegment)
+                  : segmentAverage(previousSegment, settings.minSpanHours)
+        if (baseline.rateAaPerDay) {
+          fitted.previousComparable = baseline
+          delete fitted.comparisonReason
+        } else fitted.comparisonReason = '上一轮：' + baseline.reason
+      }
+      return fitted
     }
-    return result
+    const baseline = applyCandidate(selected)
+    if (guarded) {
+      const timed =
+        guarded.rateAaPerDay !== undefined ||
+        (!adaptive && guarded.modelId === 'short_interval_median_v1')
+          ? applyCandidate(guarded)
+          : { ...baseline }
+      timed.candidates = [guarded, ...result.candidates]
+      baseline.timed = timed
+    }
+    return baseline
   } catch (error) {
     result.status = 'invalid_input'
     result.anchorUsable = false

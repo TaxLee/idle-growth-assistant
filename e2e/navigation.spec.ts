@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 const routes = [
   { label: '记录', path: '/records' },
   { label: '预测', path: '/forecast' },
-  { label: '收益计算器', path: '/calculator' },
+  { label: '计算器', path: '/calculator' },
   { label: '攻略', path: '/guides' },
   { label: '概览', path: '/overview' },
 ]
@@ -12,7 +12,7 @@ test('五个主页面和顶栏设置均可进入，内容适配视口', async ({
   page,
 }, testInfo) => {
   await page.goto('/')
-  await expect(page).toHaveURL('/overview')
+  await expect(page).toHaveURL('/calculator')
 
   const header = page.getByRole('banner')
   const navigation = page.getByRole('navigation', { name: '主导航' })
@@ -24,8 +24,8 @@ test('五个主页面和顶栏设置均可进入，内容适配视口', async ({
   ).toBeInViewport()
   await expect(settings).toBeInViewport()
   await expect(navigation.getByRole('link')).toHaveCount(5)
-  await expect(heading).toHaveText('成长概览')
-  await page.screenshot({ path: testInfo.outputPath('overview.png') })
+  await expect(heading).toHaveText('神力属性计算器')
+  await page.screenshot({ path: testInfo.outputPath('calculator.png') })
 
   for (const { label, path } of routes) {
     const link = navigation.getByRole('link', { name: label })
@@ -35,7 +35,13 @@ test('五个主页面和顶栏设置均可进入，内容适配视口', async ({
     expect(box?.height).toBeGreaterThanOrEqual(44)
     await link.click()
     await expect(page).toHaveURL(path)
-    await expect(heading).toHaveText(path === '/overview' ? '成长概览' : label)
+    await expect(heading).toHaveText(
+      path === '/overview'
+        ? '成长概览'
+        : path === '/calculator'
+          ? '神力属性计算器'
+          : label,
+    )
     await expect(heading).toBeInViewport()
     await expect(link).toHaveAttribute('aria-current', 'page')
     const { clientWidth, scrollWidth } = await page.evaluate(() => ({
@@ -60,8 +66,10 @@ test('未知路径提供返回首页入口', async ({ page }) => {
   ).toBeVisible()
 
   await page.getByRole('link', { name: '返回首页' }).click()
-  await expect(page).toHaveURL('/overview')
-  await expect(page.getByRole('heading', { name: '概览' })).toBeVisible()
+  await expect(page).toHaveURL('/calculator')
+  await expect(
+    page.getByRole('heading', { name: '神力属性计算器' }),
+  ).toBeVisible()
 })
 
 test('键盘可以跳过顶栏并切换主导航', async ({ page, browserName }) => {
@@ -80,6 +88,8 @@ test('键盘可以跳过顶栏并切换主导航', async ({ page, browserName })
 
   await page.keyboard.press(next)
   await expect(page.getByRole('link', { name: '添加首条记录' })).toBeFocused()
+  await page.keyboard.press(next)
+  await expect(page.getByRole('link', { name: '皮肤设置' })).toBeFocused()
   await page.keyboard.press(next)
   await expect(
     page.getByRole('link', { name: '导入历史 TXT / CSV' }),
@@ -136,4 +146,29 @@ test('晨雾渐彩贯穿全部页面和计算器视图', async ({ page }, testIn
       path: testInfo.outputPath(url.slice(1).replace('?view=', '-') + '.png'),
     })
   }
+})
+
+test('手机出现托管贴片后五个导航入口仍可点击', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 })
+  await page.goto('/overview')
+  const navigation = page.getByRole('navigation', { name: '主导航' })
+  const normal = await navigation.boundingBox()
+  await page.evaluate(() => {
+    const badge = document.createElement('iframe')
+    badge.id = 'nl-badge-frame'
+    badge.title = 'Powered by Netlify'
+    badge.style.cssText =
+      'position:fixed;right:14px;bottom:14px;width:184px;height:45px;z-index:2147483647'
+    document.body.append(badge)
+  })
+  const badge = page.locator('#nl-badge-frame')
+  const bounds = await badge.boundingBox()
+  const raised = await navigation.boundingBox()
+  expect(raised!.y + raised!.height).toBeLessThanOrEqual(bounds!.y)
+  for (const { label, path } of routes) {
+    await navigation.getByRole('link', { name: label }).click()
+    await expect(page).toHaveURL(path)
+  }
+  await badge.evaluate((frame) => frame.remove())
+  expect((await navigation.boundingBox())?.y).toBe(normal?.y)
 })

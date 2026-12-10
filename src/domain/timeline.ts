@@ -1,6 +1,8 @@
 import { segmentCycles } from './cycles'
 import { environmentAt, observedChanges } from './environments'
 import {
+  recordsBeforeDeletion,
+  type Deletion,
   compareTimed,
   versionAt,
   type HistoryEvent,
@@ -18,6 +20,17 @@ export interface HistoryTimeline {
   obs: Observation[]
   context: ReturnType<typeof environmentAt>
   grouping: ReturnType<typeof segmentCycles>
+}
+
+/** The explicit rebirth that opened the visible round, including a paired level one. */
+export function currentRebirth(timeline: HistoryTimeline) {
+  const id = timeline.grouping.cycles.at(-1)?.startEventId
+  return id
+    ? timeline.known.find(
+        (event): event is Extract<HistoryEvent, { type: 'rebirth' }> =>
+          event.type === 'rebirth' && event.id === id,
+      )
+    : undefined
 }
 
 export function historyAt(
@@ -73,4 +86,18 @@ export function historyAt(
     context: environmentAt(cutoff, changes),
     grouping: segmentCycles(obs, known, changes),
   }
+}
+
+export function timelineAt(
+  history: {
+    observations: readonly Observation[]
+    events: readonly HistoryEvent[]
+    deletions?: readonly Deletion[]
+  },
+  asOf: number,
+  through?: HistoryTimeline['through'],
+  prepared?: HistoryTimeline,
+) {
+  const rows = recordsBeforeDeletion(history, asOf)
+  return historyAt(rows.observations, rows.events, asOf, through, prepared)
 }

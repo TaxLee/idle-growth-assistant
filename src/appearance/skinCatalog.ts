@@ -27,6 +27,8 @@ export const stages = [
   skin('虚无 V', 'void-5', '#77263c', '#edd1d6'),
 ]
 
+export const defaultSkinPreference = 'realm'
+
 export const skinPreferences = [
   'default',
   'realm',

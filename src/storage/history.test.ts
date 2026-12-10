@@ -13,7 +13,7 @@ import { previewImport } from '../import/records'
 import { exportBackup, previewRestore, restoreBackup } from './backup'
 import { HistoryDatabase } from './db'
 import { commitImport, readHistory, saveEvent, saveSettings } from './history'
-import type { BackupV1, BackupV5 } from './validation'
+import type { BackupV1, BackupV8 } from './validation'
 
 const databases: HistoryDatabase[] = []
 function database() {
@@ -28,9 +28,10 @@ const baseline = raw.slice(raw.indexOf('2026.12.07'))
 const edition = '2026.12.08\n00:32 12599390\n10:02 12904900\n' + baseline
 const parse = (text: string, known = false) =>
   previewImport(text, { format: 'txt', includeKnownRealmChange: known })
-const payload = async (db: HistoryDatabase): Promise<BackupV5> =>
+const payload = async (db: HistoryDatabase): Promise<BackupV8> =>
   JSON.parse(await exportBackup(db))
 const ordered = '2026.01.01\n12:00 1\n12:00 858\n12:00 1\n12:00 1'
+const fixedImportTime = Date.parse('2026-12-09T18:00:00+08:00')
 const early = '2026.01.01\n10:00 42'
 const later = '2026.01.02\n10:00 57'
 
@@ -153,7 +154,9 @@ describe('事务导入、来源和周期缓存版本', () => {
       await expect(commitImport(p, {}, a)).rejects.toThrow(/冲突/)
       expect(await payload(a)).toEqual({
         ...backup,
-        schemaVersion: 5,
+        schemaVersion: 8,
+        planTrials: [],
+        balances: [],
         workspace: [],
         deletions: [],
       })
@@ -242,8 +245,8 @@ describe('版本化备份、原子恢复和迁移', () => {
       next = await parse(edition, true)
     await commitImport(old, {}, a)
     const previous = await exportBackup(a)
-    await commitImport(next, {}, b)
-    expect(await commitImport(next, {}, a)).toEqual({
+    await commitImport(next, { asOf: fixedImportTime }, b)
+    expect(await commitImport(next, { asOf: fixedImportTime }, a)).toEqual({
       addedObservations: 2,
       addedEvents: 0,
       addedSources: 1,
@@ -263,6 +266,10 @@ describe('版本化备份、原子恢复和迁移', () => {
       events: 0,
       sources: 1,
       deletions: 0,
+      balances: 0,
+      planTrials: 0,
+      forecastChecks: 0,
+      revision: 1,
       workspace: 0,
       conflicts: [],
     })
@@ -286,7 +293,7 @@ describe('版本化备份、原子恢复和迁移', () => {
     expect((await previewRestore(json, 'merge', b)).conflicts).toHaveLength(1)
     await expect(restoreBackup(json, 'merge', b)).rejects.toThrow(/冲突/)
     expect(await payload(b)).toEqual(edited)
-    await commitImport(next, {}, b)
+    await commitImport(next, { asOf: fixedImportTime }, b)
     expect((await readHistory(b)).observations.map((o) => o.level)).toEqual([
       '41',
       '57',
@@ -332,12 +339,14 @@ describe('版本化备份、原子恢复和迁移', () => {
     const json = await exportBackup(a)
     await restoreBackup(json, 'empty', b)
     expect(await exportBackup(b)).toBe(json)
-    expect((await readHistory(b)).events).toContainEqual(knownRealmChange())
+    expect((await readHistory(b)).events).toContainEqual(
+      expect.objectContaining(knownRealmChange()),
+    )
     expect((await readHistory(b)).observations[0].level).toBe(
       '9007199254740993123423',
     )
     await expect(restoreBackup(json, 'empty', b)).rejects.toThrow(
-      /本机已有记录或设置/,
+      /当前档已有记录或设置/,
     )
   })
   it('恢复预检后库状态改变会重新检查，写入后段失败仍恢复事务前全部表', async () => {
@@ -349,7 +358,7 @@ describe('版本化备份、原子恢复和迁移', () => {
     await commitImport(await parse(early), {}, target)
     const snapshot = await readHistory(target)
     await expect(restoreBackup(json, 'empty', target)).rejects.toThrow(
-      /本机已有记录或设置/,
+      /当前档已有记录或设置/,
     )
     const fail = () => {
       throw new Error('模拟写事件失败')
@@ -419,7 +428,7 @@ describe('版本化备份、原子恢复和迁移', () => {
     a.close()
     const next = new Dexie(a.name)
     next
-      .version(4)
+      .version(a.verno + 1)
       .stores({ metadata: 'id,revision' })
       .upgrade(async (tx) => {
         await tx.table('observations').clear()
@@ -486,7 +495,7 @@ it('v3 保存未填完的预测输入，合并时以整组保留本机情景和�
   const json = await exportBackup(a)
   await b.workspace.put({ id: 'target.crit', value: '17500' })
   await expect(restoreBackup(json, 'empty', b)).rejects.toThrow(
-    /本机已有记录或设置/,
+    /当前档已有记录或设置/,
   )
   await restoreBackup(json, 'merge', b)
   expect(await b.workspace.toArray()).toEqual([
@@ -520,4 +529,37 @@ it('v3 保存未填完的预测输入，合并时以整组保留本机情景和�
     ),
   ).rejects.toThrow()
   expect(await exportBackup(b)).toBe(before)
+})
+
+it('日程与三维目标按组恢复，保留未填完的间隔，拒绝未知字段和无效选项', async () => {
+  const source = database(),
+    destination = database()
+  await source.workspace.bulkPut([
+    { id: 'plan.objective', value: 'target' },
+    { id: 'plan.common', value: '3' },
+    { id: 'plan.intervals', value: '3+' },
+  ])
+  const backup = await payload(source)
+  for (const invalid of [
+    { id: 'plan.searchResult', value: '1' },
+    { id: 'plan.objective', value: 'unknown' },
+    { id: 'plan.horizonPreset', value: '14' },
+    { id: 'plan.limited', value: 'true' },
+  ]) {
+    const json = JSON.stringify({
+      ...backup,
+      workspace: [...backup.workspace, invalid],
+    })
+    await expect(restoreBackup(json, 'empty', destination)).rejects.toThrow(
+      /页面/,
+    )
+    expect(await destination.workspace.count()).toBe(0)
+  }
+  await restoreBackup(JSON.stringify(backup), 'merge', destination)
+  expect((await payload(destination)).workspace).toEqual(backup.workspace)
+  await destination.workspace.put({ id: 'plan.common', value: '9' })
+  await source.workspace.put({ id: 'plan.customDays', value: '14' })
+  await restoreBackup(await exportBackup(source), 'merge', destination)
+  expect((await destination.workspace.get('plan.common'))?.value).toBe('9')
+  expect(await destination.workspace.get('plan.customDays')).toBeUndefined()
 })

@@ -39,6 +39,7 @@ const history: Snapshot = {
   settings: { timeZone: zone },
   sources: [],
   deletions: [],
+  balances: [],
   revision: 9,
 }
 
@@ -71,13 +72,12 @@ it('精确时刻降序、同刻源顺序升序，日期级事件独立显示；�
   expect(screen.getByText('没有符合筛选条件的记录。')).toBeTruthy()
 })
 
-it('查看来源、取消删除和进入编辑均保留当前记录，编辑绑定原版本', () => {
+it('历史列表保留编辑和删除操作，编辑绑定原版本，不显示来源入口', () => {
   const onOpen = vi.fn()
   const grouping = segmentCycles(history.observations, history.events)
   render(<HistoryList history={history} grouping={grouping} onOpen={onOpen} />)
   const row = within(screen.getByRole('article', { name: '等级记录 1 级' }))
-  fireEvent.click(row.getByRole('button', { name: '查看来源' }))
-  expect(row.getByText('手动录入')).toBeTruthy()
+  expect(row.queryByRole('button', { name: '查看来源' })).toBeNull()
   fireEvent.click(row.getByRole('button', { name: /^删除$/ }))
   expect(row.getByRole('button', { name: '确认删除' })).toBeTruthy()
   fireEvent.click(row.getByRole('button', { name: '取消删除' }))

@@ -7,7 +7,7 @@ import {
 } from './client'
 
 const messages = {
-  ready: '离线已就绪。断网后可重新打开应用，继续记录、预测和查看攻略。',
+  ready: '离线已就绪。',
   preparing: '正在准备离线资源，请保持联网。',
   failed: '离线资源下载失败。请检查网络和浏览器可用空间，再次下载。',
   unsupported:
@@ -15,21 +15,27 @@ const messages = {
   dev: '这个预览需要联网。要离线使用，请打开正式版。',
 }
 
-export function OfflinePanel() {
-  const state = useSyncExternalStore(subscribeOffline, getOfflineState)
+export function OfflinePanel({ example = false }: { example?: boolean }) {
+  const liveState = useSyncExternalStore(subscribeOffline, getOfflineState)
+  const state = example
+    ? { ...liveState, readiness: 'ready' as const, installable: true }
+    : liveState
   return (
     <section className="history-panel" aria-labelledby="offline-title">
       <h2 id="offline-title">安装与离线</h2>
+      <p>当前版本 {import.meta.env.VITE_RELEASE_VERSION}</p>
       <p aria-live="polite">{messages[state.readiness]}</p>
-      {state.readiness === 'ready' && (
-        <p className="mt-2 text-sm">
-          {state.standalone
-            ? '已安装为独立应用。'
-            : '可从浏览器菜单选择「安装应用」或「添加到主屏幕」。在 iPhone 上可使用 Safari 的分享菜单。'}
-        </p>
-      )}
+      {state.readiness === 'ready' &&
+        (state.standalone || state.installNotice || !state.installable) && (
+          <p className="mt-2 text-sm">
+            {state.standalone
+              ? '已安装为独立应用。'
+              : state.installNotice ||
+                '可在浏览器菜单安装，或在 Safari 分享菜单中添加到主屏幕。'}
+          </p>
+        )}
       {state.update && (
-        <p className="mt-2 text-sm" aria-live="polite">
+        <p className="mt-2 text-sm" role="status">
           {state.update}
         </p>
       )}

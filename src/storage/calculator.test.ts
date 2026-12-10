@@ -8,7 +8,7 @@ import {
   planImport,
   deleteRecord,
 } from './history'
-import { saveCalculatorObservation } from './calculator'
+import { CalculatorDeclineError, saveCalculatorObservation } from './calculator'
 import { exportBackup, previewRestore, restoreBackup } from './backup'
 import { nextCycleForecast } from '../forecast/nextCycle'
 import { workbookExample } from '../domain/workbookScenario'
@@ -37,7 +37,7 @@ it('同一实测并发保存只写一次，复用导入观测和重置，JSON �
     await previewImport('2026.10.10\n00:00 1\n06:00 1200000', {
       format: 'txt',
     }),
-    {},
+    { asOf },
     db,
   )
   const before = await readHistory(db)
@@ -54,7 +54,7 @@ it('同一实测并发保存只写一次，复用导入观测和重置，JSON �
   expect(after.events).toHaveLength(0)
   expect(estimateRate(after, asOf).lastObservedLevel).toBe('1200000')
   const backup = await exportBackup(db)
-  expect(JSON.parse(backup).schemaVersion).toBe(5)
+  expect(JSON.parse(backup).schemaVersion).toBe(8)
   await db.delete()
   await db.open()
   await restoreBackup(backup, 'empty', db)
@@ -88,7 +88,7 @@ it('按转生后的相同时长跨轮估计，单轮、不同属性、越界和�
   const cutoff = parseInstant('2026-10-12T06:00', 'Asia/Shanghai').timestamp
   expect(
     nextCycleForecast(history, workbookExample.current, cutoff)[0],
-  ).toEqual({ label: '6 小时', count: 1 })
+  ).toEqual({ label: '6 小时', count: 0 })
   const changed = {
     ...history,
     events: [
@@ -142,7 +142,7 @@ it('沿用同分钟已有的先高等级后转生顺序，把计算器实测归�
     '2026.10.10\n00:00 1\n06:00 1200000\n06:00 1',
     { format: 'txt' },
   )
-  await commitImport(original, {}, db)
+  await commitImport(original, { asOf }, db)
   await save(10, '06', '1200000')
   const rows = (await readHistory(db)).observations
   expect(rows.map((row) => row.level)).toEqual(['1', '1200000', '1'])
@@ -171,6 +171,10 @@ it.each([
   })
   const legacy = JSON.parse(json)
   legacy.schemaVersion = 4
+  delete legacy.planTrials
+  delete legacy.balances
+  for (const row of [...legacy.events, ...legacy.observations])
+    delete row.firstKnownAt
   expect(
     await previewRestore(JSON.stringify(legacy), 'merge', db),
   ).toMatchObject({ conflicts: [], observations: 0, events: 0 })
@@ -466,4 +470,305 @@ it('不同等级与独立手动转生遇到同刻需核对，合并失败不改�
   } finally {
     await peer.delete()
   }
+})
+
+it('只保留已填的实测，不推断转生；不同目标重复保存不新增版本', async () => {
+  const input = {
+    ...point(10, '06', '1200000'),
+    current: ['', '12', '', '', ''],
+    experiencePerMinute: '0.75',
+    rebirthAt: '',
+  }
+  await saveCalculatorObservation(input, asOf, db)
+  const history = await readHistory(db)
+  expect(history.observations[0]).toMatchObject({
+    level: '1200000',
+    observedPanel: { attack: '12' },
+    calculatorReading: { experiencePerMinute: '0.75', experienceUnit: 'CC' },
+  })
+  expect(history.observations[0].calculator).toBeUndefined()
+  expect(history.events).toHaveLength(0)
+  expect(
+    await saveCalculatorObservation({ ...input, levelOverride: '9' }, asOf, db),
+  ).toBe(false)
+  expect((await readHistory(db)).revision).toBe(history.revision)
+  const json = await exportBackup(db)
+  expect(JSON.parse(json).schemaVersion).toBe(10)
+  await db.delete()
+  await db.open()
+  await restoreBackup(json, 'empty', db)
+  expect((await readHistory(db)).observations).toEqual(history.observations)
+})
+
+it('完整快照重试忽略目标和缺省的可选测量值', async () => {
+  const input = point(10, '06', '1200000')
+  await saveCalculatorObservation(input, asOf, db)
+  for (const different of [
+    { ...input, targets: ['10', '20', '30', '40'] },
+    {
+      ...input,
+      rebirthAt: '',
+      current: ['', '', '', '', ''],
+      experiencePerMinute: '',
+    },
+  ])
+    expect(await saveCalculatorObservation(different, asOf, db)).toBe(false)
+  expect((await readHistory(db)).observations[0].revisions).toBeUndefined()
+})
+
+it('下降只确认同一份实测及最新版本，保留实际等级且不新增重置', async () => {
+  await save(10, '06', '1200')
+  const lower = {
+    ...point(10, '18', '1000'),
+    current: ['', '', '', '', ''],
+    rebirthAt: '',
+  }
+  const history = await readHistory(db)
+  const before = await exportBackup(db)
+  const decline = await saveCalculatorObservation(lower, asOf, db).catch(
+    (error: unknown) => error,
+  )
+  expect(decline).toBeInstanceOf(CalculatorDeclineError)
+  if (!(decline instanceof CalculatorDeclineError)) throw Error('缺少下降确认')
+  const confirmation = {
+    revision: decline.revision,
+    declineMeasurement: decline.measurement,
+  }
+  expect(confirmation.revision).toBe(history.revision)
+  expect(await exportBackup(db)).toBe(before)
+  await expect(
+    saveCalculatorObservation(
+      { ...lower, level: '900' },
+      asOf,
+      db,
+      confirmation,
+    ),
+  ).rejects.toBeInstanceOf(CalculatorDeclineError)
+  await save(10, '07', '1250')
+  await expect(
+    saveCalculatorObservation(lower, asOf, db, confirmation),
+  ).rejects.toThrow(/刷新/)
+  const fresh = await saveCalculatorObservation(lower, asOf, db).catch(
+    (error: unknown) => error,
+  )
+  expect(fresh).toBeInstanceOf(CalculatorDeclineError)
+  if (!(fresh instanceof CalculatorDeclineError))
+    throw Error('缺少最新下降确认')
+  await saveCalculatorObservation(lower, asOf, db, {
+    revision: fresh.revision,
+    declineMeasurement: fresh.measurement,
+  })
+  const final = await readHistory(db)
+  expect(final.observations.map((o) => o.level)).toEqual([
+    '1200',
+    '1250',
+    '1000',
+  ])
+  expect(final.events).toHaveLength(1)
+  await saveCalculatorObservation(
+    { ...lower, level: '1', observedAt: '2026-10-10T19:00' },
+    asOf,
+    db,
+  )
+  expect((await readHistory(db)).events).toHaveLength(1)
+})
+
+it('分次补录实测保留部分面板、真实经验和原始导入来源；备份保留修订及删除镜像', async () => {
+  await commitImport(
+    await previewImport('2026.10.10\n06:00 1200000', { format: 'txt' }),
+    { asOf },
+    db,
+  )
+  const raw = point(10, '06', '1200000')
+  const input = {
+    ...raw,
+    rebirthAt: '',
+    experiencePerMinute: '',
+    current: ['', '', '', '', ''],
+  }
+  await saveCalculatorObservation(input, asOf, db)
+  const base = (await readHistory(db)).observations[0]
+  expect(base.calculatorReading).toEqual({})
+  expect(base.observedPanel).toBeUndefined()
+  expect(base.source).toBe('txt_import')
+  await saveCalculatorObservation(
+    {
+      ...input,
+      current: [raw.current[0], '', '', '', ''],
+      experiencePerMinute: '57.43',
+    },
+    asOf,
+    db,
+  )
+  await saveCalculatorObservation(
+    { ...input, current: ['', raw.current[1], '', '', ''] },
+    asOf,
+    db,
+  )
+  const part = (await readHistory(db)).observations[0]
+  expect(part.observedPanel).toEqual({
+    exp: raw.current[0],
+    attack: raw.current[1],
+  })
+  expect(part.calculatorReading).toEqual({
+    experiencePerMinute: '57.43',
+    experienceUnit: 'CC',
+  })
+  const rest = {
+    ...input,
+    rebirthAt: raw.rebirthAt,
+    current: ['', '', ...raw.current.slice(2)],
+  }
+  await saveCalculatorObservation(rest, asOf, db)
+  expect(
+    await saveCalculatorObservation(
+      { ...rest, targets: ['1', '2', '3', '4'] },
+      asOf,
+      db,
+    ),
+  ).toBe(false)
+  const completed = await readHistory(db)
+  expect(completed.observations[0].calculator).toEqual(raw)
+  expect(completed.observations[0]).toMatchObject({
+    id: base.id,
+    source: 'txt_import',
+    sourceFileId: base.sourceFileId,
+    sourceLine: 2,
+  })
+  expect(completed.sources[0].rawText).toBe('2026.10.10\n06:00 1200000')
+  expect(completed.observations[0].calculatorReading).toBeUndefined()
+  expect(completed.observations[0].revisions?.at(-1)?.row).toMatchObject({
+    calculatorReading: part.calculatorReading,
+  })
+  await deleteRecord(base.id, completed.revision, db, asOf)
+  const archive = await exportBackup(db)
+  expect(JSON.parse(archive).schemaVersion).toBe(10)
+  await db.delete()
+  await db.open()
+  await restoreBackup(archive, 'empty', db)
+  expect(await exportBackup(db)).toBe(archive)
+})
+
+it('截图仅为相符属性提供来源，补全、重试、编辑及备份保留各版本的原文', async () => {
+  const base = point(10, '06', '1200000')
+  const partial = {
+    ...base,
+    current: ['', '16200', '16200', '', ''],
+    rebirthAt: '',
+    experiencePerMinute: '',
+  }
+  const attributeOcr = {
+    attack: { value: '16200', text: '截图 A：攻击力 16200.00%' },
+    bonus: { value: '16200', text: '截图 A：物理加成 20250.00% / 1.25' },
+    crit: { value: '100', text: '截图 A：物理暴击伤害 100.00%' },
+  }
+  await saveCalculatorObservation(partial, asOf, db, {
+    revision: 0,
+    attributeOcr,
+  })
+  const h = await readHistory(db)
+  const original = h.observations[0]
+  expect(original.source).toBe('manual')
+  expect(original.screenshotText).toBeUndefined()
+  expect(original.attributeOcr).toEqual({
+    attack: attributeOcr.attack,
+    bonus: attributeOcr.bonus,
+  })
+  await saveCalculatorObservation(base, asOf, db, {
+    revision: h.revision,
+    attributeOcr,
+  })
+  const full = await readHistory(db)
+  expect(full.observations[0].calculator).toEqual(base)
+  expect(full.observations[0].attributeOcr).toEqual(original.attributeOcr)
+  expect(
+    await saveCalculatorObservation({ ...base, targets: [] }, asOf, db, {
+      revision: full.revision,
+      attributeOcr,
+    }),
+  ).toBe(false)
+  // An ordinary records editor may omit all OCR fields and change only one attribute.
+  const row = {
+    ...full.observations[0],
+    observedPanel: { ...original.observedPanel, attack: '16201' },
+  }
+  delete row.attributeOcr
+  await saveRecord(
+    row,
+    { mode: 'edit', expectedRevision: full.revision, position: 'keep', asOf },
+    db,
+  )
+  const archive = await exportBackup(db)
+  expect(JSON.parse(archive).schemaVersion).toBe(10)
+  await db.delete()
+  await db.open()
+  await restoreBackup(archive, 'empty', db)
+  const latest = (await readHistory(db)).observations[0]
+  expect(latest.attributeOcr).toEqual({ bonus: attributeOcr.bonus })
+  expect(latest.revisions?.at(-1)?.row).toMatchObject({
+    attributeOcr: original.attributeOcr,
+  })
+  const damaged = JSON.parse(archive)
+  damaged.observations[0].attributeOcr.bonus.value = '1'
+  await expect(
+    previewRestore(JSON.stringify(damaged), 'merge', db),
+  ).rejects.toThrow(/属性截图来源/)
+  expect(await exportBackup(db)).toBe(archive)
+})
+
+it('战斗截图的实测值与原文一起保存，重试和恢复维持一条记录', async () => {
+  const input = {
+    ...point(10, '10', '330'),
+    rebirthAt: '',
+    current: ['', '', '', '', ''],
+    experiencePerMinute: '92.62',
+    experienceUnit: 'M' as const,
+  }
+  const screenshot = {
+    at: input.observedAt,
+    text: '战斗.png\n等级 330\n经验 92.62M/分钟',
+  }
+  const saveScreenshot = async () =>
+    saveCalculatorObservation(input, asOf, db, {
+      revision: (await readHistory(db)).revision,
+      screenshot,
+    })
+  expect(await saveScreenshot()).toBe(true)
+  expect(await saveScreenshot()).toBe(false)
+  const json = await exportBackup(db)
+  const restored = new HistoryDatabase(
+    'observation-ocr-restore:' + crypto.randomUUID(),
+  )
+  try {
+    await restoreBackup(
+      json,
+      'empty',
+      restored,
+      (await readHistory(restored)).revision,
+    )
+    expect((await readHistory(restored)).observations).toEqual([
+      expect.objectContaining({
+        level: '330',
+        source: 'screenshot',
+        screenshotText: screenshot.text,
+        calculatorReading: {
+          experiencePerMinute: '92.62',
+          experienceUnit: 'M',
+        },
+      }),
+    ])
+  } finally {
+    await restored.delete()
+  }
+  const later = { ...input, observedAt: '2026-10-11T10:00:00' }
+  await saveCalculatorObservation(later, asOf, db, {
+    revision: (await readHistory(db)).revision,
+    screenshot,
+  })
+  const history = await readHistory(db)
+  const manual = history.observations.find(
+    (o) => o.time.timestamp === Date.parse(later.observedAt + '+08:00'),
+  )
+  expect(manual?.source).toBe('manual')
+  expect(manual?.screenshotText).toBeUndefined()
 })

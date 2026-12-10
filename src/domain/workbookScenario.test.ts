@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   calculateWorkbookScenario,
   experienceTarget,
+  workbookExperienceRate,
   recommendedExperienceRange,
   workbookExample,
+  workbookAttributeQuote,
 } from './workbookScenario'
 import {
   formatScenarioPower,
@@ -187,4 +189,28 @@ it('收益为零且目标已达到时可直接给出达标结论', () => {
 it('低等级的小额日均使用原始单位，非零增长保留有效数字', () => {
   expect(formatWorkbookDailyRate(5e-19)).toBe('0.500 原始神力/天')
   expect(formatWorkbookDailyRate(1e-23)).toBe('0.00001 原始神力/天')
+})
+
+it('逐项费用与合计同源，涨幅相对原值，支持零基数及超大整数', () => {
+  const example = calculateWorkbookScenario(workbookExample)
+  expect(workbookAttributeQuote('16200', '17800', 1)).toEqual({
+    cost: example.costs[1],
+    percent: '9.88',
+  })
+  expect(workbookAttributeQuote('0', '1', 1).percent).toBeUndefined()
+  expect(workbookAttributeQuote('123', '123', 1)).toEqual({
+    cost: 0n,
+    percent: '0',
+  })
+  expect(workbookAttributeQuote('100', '125.25', 0).percent).toBe('25.25')
+  expect(
+    workbookAttributeQuote('90071992547409930', '180143985094819860', 3)
+      .percent,
+  ).toBe('100')
+  expect(() => workbookAttributeQuote('150', '140', 2)).toThrow(/低于原值/)
+})
+
+it('初期经验单位按经验倍率换算', () => {
+  expect(workbookExperienceRate('1.2', 'K')).toBe(1200)
+  expect(workbookExperienceRate('92.62', 'M')).toBe(92620000)
 })

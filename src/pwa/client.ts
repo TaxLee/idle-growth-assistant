@@ -4,6 +4,7 @@ type Readiness = 'preparing' | 'ready' | 'failed' | 'unsupported' | 'dev'
 interface OfflineState {
   readiness: Readiness
   update: string
+  installNotice?: string
   busy: boolean
   installable: boolean
   standalone: boolean
@@ -114,11 +115,36 @@ export function startOfflineSupport() {
     publish({ installable: false, standalone: true })
   })
   navigator.serviceWorker.addEventListener('controllerchange', syncWorker)
-  void register()
+  const networkChanged = () => {
+    if (!state.busy && !registration?.waiting && !registration?.installing)
+      publish({ update: '' })
+  }
+  window.addEventListener('online', networkChanged)
+  window.addEventListener('offline', networkChanged)
+  if (document.readyState === 'complete') void register()
+  else window.addEventListener('load', () => void register(), { once: true })
+}
+
+// An early file selection can happen before the first worker claims this tab.
+export async function waitForOfflineSetup() {
+  if (state.readiness !== 'preparing') return
+  await new Promise<void>((resolve) => {
+    const stop = subscribeOffline(() => {
+      if (state.readiness !== 'preparing') {
+        stop()
+        resolve()
+      }
+    })
+  })
 }
 
 export async function checkOfflineUpdate() {
   if (state.busy) return
+  if (!navigator.onLine) {
+    if (registration?.waiting) syncWorker()
+    else publish({ update: '当前离线，请联网后检查更新。' })
+    return
+  }
   // Browsers discard the registration after an unsuccessful first installation.
   if (!registration?.active && !registration?.waiting) return register()
   publish({ busy: true, update: '正在检查更新…' })
@@ -144,6 +170,6 @@ export async function installApp() {
   try {
     await prompt.prompt()
   } catch {
-    publish({ update: '可从浏览器菜单安装应用。' })
+    publish({ installNotice: '可从浏览器菜单安装应用。' })
   }
 }

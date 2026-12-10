@@ -1,4 +1,6 @@
-import { useContext, useEffect, useState } from 'react'
+import { useLocation } from 'react-router'
+import { useContext, useEffect, useRef, useState } from 'react'
+import { defaultSkinPreference } from '../appearance/skinCatalog'
 import { RealmBackdrop } from '../app/RealmBackdrop'
 import { allSkins, forgottenSkins, realmSkins } from '../app/realmSkins'
 import { SkinContext, SkinPreviewContext } from '../app/skinContext'
@@ -10,8 +12,14 @@ const galleries = [
 ] as const
 
 export function SkinSettings() {
+  const { hash } = useLocation()
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (hash === '#skin-heading') heading.current?.focus()
+  }, [hash])
+
   const { values, write } = useWorkspace()
-  const preference = values['settings.skin'] ?? 'default'
+  const preference = values['settings.skin'] ?? defaultSkinPreference
   const fixed = allSkins.find((skin) => skin.id === preference)
   const applied = useContext(SkinContext)
   const { candidate, preview, failed } = useContext(SkinPreviewContext)
@@ -30,7 +38,9 @@ export function SkinSettings() {
       className="history-panel skin-settings"
       aria-labelledby="skin-heading"
     >
-      <h2 id="skin-heading">界面皮肤</h2>
+      <h2 id="skin-heading" ref={heading} tabIndex={-1}>
+        界面皮肤
+      </h2>
       <div
         className="skin-options"
         role="radiogroup"
@@ -70,7 +80,6 @@ export function SkinSettings() {
           </label>
         ))}
       </div>
-      {mode === 'realm' && <p>当前秘境未确定时使用默认皮肤。</p>}
       {fixed && !picking && (
         <button className="secondary" onClick={() => setPicking(true)}>
           更换固定皮肤

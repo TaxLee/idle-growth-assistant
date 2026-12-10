@@ -23,6 +23,54 @@ const points = [
   obs('c', 12, '3000000'),
 ]
 const enough = { observations: points, events: [] }
+
+test('超过安全整数的最后实测仍可精确核对已达目标，向前外推保留数值范围错误', () => {
+  const level = '9007199254740993'
+  const raw = 9007199254740993n ** 3n
+  const h = { observations: [obs('large', 12, level)], events: [] }
+  for (const goal of [
+    { kind: 'level', level },
+    { kind: 'power', powerRaw: String(raw - 1n) },
+  ] as const)
+    expect(predict(h, at(12), goal)).toMatchObject({
+      status: 'ok',
+      reached: true,
+      etaHours: 0,
+      estimatedAt: at(12),
+    })
+  expect(
+    predict(h, at(12), { kind: 'power', powerRaw: String(raw + 1n) }),
+  ).toMatchObject({
+    status: 'invalid_input',
+  })
+  expect(
+    predict(h, at(12), { kind: 'hours', hours: 1 }).estimatedLevel,
+  ).toBeUndefined()
+  for (const query of [
+    { kind: 'hours', hours: 0 },
+    { kind: 'time', timestamp: at(12) },
+  ] as const) {
+    const atObservation = predict(h, at(12), query)
+    expect(atObservation).toMatchObject({
+      status: 'ok',
+      estimatedLevel: level,
+      levelPowerRaw: String(raw),
+      estimatedAt: at(12),
+    })
+    expect(atObservation.continuousLevel).toBeUndefined()
+  }
+  expect(
+    predict(
+      h,
+      at(12),
+      { kind: 'level', level },
+      {
+        mode: 'MANUAL_SCENARIO',
+        manualRateAaPerDay: -1,
+      },
+    ).status,
+  ).toBe('invalid_input')
+})
 const initial: HistoryEvent[] = [
   {
     id: 'realm',
@@ -133,7 +181,17 @@ describe('同段速率与明确的回退', () => {
       sourceCycleIds: ['cycle:a'],
     })
     expect(fit.candidates[2].eventIds).toEqual(['realm', 'talent', 'reset'])
-    expect(projectForecast(fit, { kind: 'hours', hours: 1 }).risk).toBe('high')
+    expect(projectForecast(fit, { kind: 'hours', hours: 1 }).modelId).toBe(
+      'latest_interval_v1',
+    )
+    expect(
+      predict(
+        both,
+        at(14),
+        { kind: 'hours', hours: 1 },
+        { mode: 'AUTO_BASELINE' },
+      ).risk,
+    ).toBe('high')
     for (const events of [[rebirth], [initial[0], rebirth]]) {
       const history = { events, observations: [...points, obs('new', 14, '1')] }
       expect(estimateRate(history, at(14)).status).toBe('insufficient_data')
@@ -229,7 +287,7 @@ describe('从上次记录外推及范围保护', () => {
       lastObservedAt: at(12),
       estimatedAt: at(24),
       risk: 'high',
-      estimatedPowerRaw: '53000000000000000000',
+      estimatedPowerRaw: '65000000000000000000',
     })
     expect(predict(enough, at(12), { kind: 'hours', hours: 73 }).risk).toBe(
       'high',

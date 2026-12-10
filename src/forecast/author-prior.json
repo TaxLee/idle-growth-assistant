@@ -1,0 +1,89 @@
+{
+  "version": "2026-12-10.1",
+  "sourceSha256": "f8bb96a692d31978f6b34bb951a656744bc3b4118a73bd79d21c63629ed880b4",
+  "bands": [
+    {
+      "minLevel": 1,
+      "maxLevel": 1,
+      "cycles": 17,
+      "intervals": 17,
+      "rateAaPerDay": 47.125753185445745
+    },
+    {
+      "basis": "reset_span_average",
+      "minLevel": 2,
+      "maxLevel": 633554,
+      "cycles": 16,
+      "intervals": 16,
+      "rateAaPerDay": 68.92086592055892
+    },
+    {
+      "minLevel": 633555,
+      "maxLevel": 999999,
+      "cycles": 4,
+      "intervals": 5,
+      "rateAaPerDay": 5.452864378561137
+    },
+    {
+      "minLevel": 1000000,
+      "maxLevel": 1999999,
+      "cycles": 6,
+      "intervals": 26,
+      "rateAaPerDay": 8.113975519527894
+    },
+    {
+      "minLevel": 2000000,
+      "maxLevel": 3999999,
+      "cycles": 10,
+      "intervals": 108,
+      "rateAaPerDay": 16.314101848018773
+    },
+    {
+      "minLevel": 4000000,
+      "maxLevel": 7999999,
+      "cycles": 16,
+      "intervals": 116,
+      "rateAaPerDay": 78.7628354714658
+    },
+    {
+      "minLevel": 8000000,
+      "maxLevel": 14046888,
+      "cycles": 6,
+      "intervals": 47,
+      "rateAaPerDay": 166.29354956777917
+    }
+  ],
+  "realmBands": {
+    "遗忘 IV": [
+      {
+        "minLevel": 1,
+        "maxLevel": 1,
+        "cycles": 8,
+        "intervals": 8,
+        "rateAaPerDay": 123.09504090576172
+      },
+      {
+        "basis": "reset_span_average",
+        "minLevel": 2,
+        "maxLevel": 633554,
+        "cycles": 8,
+        "intervals": 8,
+        "rateAaPerDay": 123.09504090576172
+      },
+      {
+        "minLevel": 4018397,
+        "maxLevel": 7999999,
+        "cycles": 8,
+        "intervals": 60,
+        "rateAaPerDay": 129.59897930853637
+      },
+      {
+        "minLevel": 8000000,
+        "maxLevel": 14046888,
+        "cycles": 6,
+        "intervals": 47,
+        "rateAaPerDay": 166.29354956777917
+      }
+    ]
+  }
+}

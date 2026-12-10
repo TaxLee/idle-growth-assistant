@@ -3,6 +3,8 @@ import { integerCubeRoot, powerFromLevel } from './power'
 // B3 的经验单位使用表格下拉列表，倍率与同名的原始神力单位不同。
 export const experienceExponents = {
   原始经验: 0,
+  K: 3,
+  M: 6,
   B: 9,
   T: 12,
   AA: 15,
@@ -70,6 +72,16 @@ function cumulativeCost(hundredths: bigint) {
   return 500n * hundredths * (hundredths + 100n) * (hundredths + 200n)
 }
 
+// Raw game power for an interval of the workbook's discrete attribute scale.
+export function workbookAttributeCost(
+  fromHundredths: bigint,
+  toHundredths: bigint,
+) {
+  if (fromHundredths < 0n || toHundredths < fromHundredths)
+    throw new RangeError('属性区间无效。')
+  return cumulativeCost(toHundredths) - cumulativeCost(fromHundredths)
+}
+
 function minimumLevel(raw: bigint) {
   if (raw === 0n) return 1n
   return integerCubeRoot(raw - 1n) + 1n
@@ -99,29 +111,52 @@ export function recommendedExperienceRange(targets: readonly string[]) {
   return [scaled(125n), scaled(150n)]
 }
 
+/** Quote one row even when the player has yet to fill the other four. */
+export function workbookAttributeQuote(
+  current: string,
+  target: string,
+  index: number,
+) {
+  const name = attributeNames[index]
+  const from = wholeNumber(current, name + '原值') * 100n
+  let to: bigint
+  if (index === 0) {
+    const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(target)
+    if (!match) throw new RangeError('经验目标须为非负数，最多两位小数。')
+    to = BigInt(match[1]) * 100n + BigInt((match[2] ?? '').padEnd(2, '0'))
+  } else {
+    to = wholeNumber(target, name + '目标') * 100n
+  }
+  if (to < from) throw new RangeError(name + '目标低于原值。')
+  // Percentage to two places, rounded half up, without converting large points to Number.
+  const gain = to - from
+  const bp = from === 0n ? undefined : (gain * 10000n + from / 2n) / from
+  const fraction =
+    bp === undefined
+      ? ''
+      : String(bp % 100n)
+          .padStart(2, '0')
+          .replace(/0+$/, '')
+  const percent =
+    bp === undefined
+      ? undefined
+      : String(bp / 100n) + (fraction ? '.' + fraction : '')
+  return { cost: workbookAttributeCost(from, to), percent }
+}
+
 export function workbookBudget(input: WorkbookScenario) {
   if (input.current.length !== 5 || input.targets.length !== 4)
     throw new RangeError('请补全五项属性。')
   const targets = input.targets.map((value, i) =>
     wholeNumber(value, attributeNames[i + 1] + '目标'),
   )
-  let expHundredths = targets[2] * 130n
-  if (input.experienceOverride !== undefined) {
-    const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(input.experienceOverride)
-    if (!match) throw new RangeError('经验目标须为非负数，最多两位小数。')
-    expHundredths =
-      BigInt(match[1]) * 100n + BigInt((match[2] ?? '').padEnd(2, '0'))
-  }
-  const targetHundredths = [
-    expHundredths,
-    ...targets.map((value) => value * 100n),
+  const displayed = [
+    input.experienceOverride ?? experienceTarget(input.targets[2]),
+    ...input.targets,
   ]
-  const costs = input.current.map((value, i) => {
-    const current = wholeNumber(value, attributeNames[i] + '原值') * 100n
-    if (targetHundredths[i] < current)
-      throw new RangeError(`${attributeNames[i]}目标低于原值。`)
-    return cumulativeCost(targetHundredths[i]) - cumulativeCost(current)
-  })
+  const costs = input.current.map(
+    (value, i) => workbookAttributeQuote(value, displayed[i], i).cost,
+  )
   const totalRaw = costs.reduce((sum, cost) => sum + cost, 0n)
   // D4 默认引用 C24，手填等级时 C24 仍由属性预算决定。
   const goalPowerRaw =
@@ -137,20 +172,31 @@ export function workbookBudget(input: WorkbookScenario) {
   }
 }
 
-export function validateWorkbookMeasurement(input: WorkbookScenario) {
-  if (input.current.length !== 5) throw new RangeError('请补全五项属性原值。')
-  input.current.forEach((v, i) => wholeNumber(v, attributeNames[i] + '原值'))
-  const level = wholeNumber(input.level, '观测等级')
-  const powerRaw = powerFromLevel(level)
-  const exponent = experienceExponents[input.experienceUnit]
-  const rate = Number(input.experiencePerMinute) * 10 ** exponent
+export function workbookExperienceRate(
+  amount: string,
+  unit: WorkbookScenario['experienceUnit'],
+) {
+  const exponent = experienceExponents[unit]
+  const rate = Number(amount) * 10 ** exponent
   if (
-    !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(input.experiencePerMinute) ||
+    !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(amount) ||
     !Number.isFinite(rate) ||
     rate < 0
   )
     throw new RangeError('每分钟经验收益须为有效非负数，并选择经验单位。')
 
+  return rate
+}
+
+export function validateWorkbookMeasurement(input: WorkbookScenario) {
+  if (input.current.length !== 5) throw new RangeError('请补全五项属性原值。')
+  input.current.forEach((v, i) => wholeNumber(v, attributeNames[i] + '原值'))
+  const level = wholeNumber(input.level, '观测等级')
+  const powerRaw = powerFromLevel(level)
+  const rate = workbookExperienceRate(
+    input.experiencePerMinute,
+    input.experienceUnit,
+  )
   const asOf = timestamp(input.observedAt, '观测时间')
   const elapsed = (asOf - timestamp(input.rebirthAt, '转生时间')) / dayMs
   if (elapsed < 0) throw new RangeError('观测时间须在转生时间或之后。')

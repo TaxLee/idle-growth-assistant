@@ -1,4 +1,4 @@
-import { db } from './db'
+import { db, type HistoryDatabase } from './db'
 import {
   isWorkspaceKey,
   validateWorkspaceRow,
@@ -7,13 +7,18 @@ import {
   type WorkspaceRow,
 } from './workspace'
 
-const prefix = 'idle-growth-assistant:leaving:v1:'
+function journalPrefix(database: HistoryDatabase, generation: number) {
+  return (
+    database.name +
+    (generation === 0 ? ':leaving:v1:' : ':leaving:v2:' + generation + ':')
+  )
+}
 export interface PendingChange {
   before: WorkspacePatch
   patch: WorkspacePatch
 }
 
-export async function writeFields(patch: WorkspacePatch) {
+async function applyFields(patch: WorkspacePatch, database: HistoryDatabase) {
   const puts: WorkspaceRow[] = [],
     deletes: WorkspaceKey[] = []
   for (const [id, value] of Object.entries(patch) as [
@@ -23,16 +28,26 @@ export async function writeFields(patch: WorkspacePatch) {
     if (value === null) deletes.push(id)
     else puts.push({ id, value })
   }
-  await db.transaction('rw', db.workspace, () =>
-    Promise.all([db.workspace.bulkPut(puts), db.workspace.bulkDelete(deletes)]),
+  await Promise.all([
+    database.workspace.bulkPut(puts),
+    database.workspace.bulkDelete(deletes),
+  ])
+}
+
+export function writeFields(patch: WorkspacePatch, database = db) {
+  return database.writeTransaction([database.workspace], () =>
+    applyFields(patch, database),
   )
 }
 
 // Navigation may abort an IndexedDB transaction before its completion event.
-export function journalOnExit(changes: PendingChange[]) {
+export function journalOnExit(changes: PendingChange[], database = db) {
   if (!changes.length) return
   try {
-    localStorage.setItem(prefix + crypto.randomUUID(), JSON.stringify(changes))
+    localStorage.setItem(
+      journalPrefix(database, database.generation) + crypto.randomUUID(),
+      JSON.stringify(changes),
+    )
   } catch {
     // Browsers that disable Web Storage can still finish the normal IndexedDB write.
   }
@@ -62,7 +77,31 @@ function decodeJournal(text: string): PendingChange[] {
   return changes
 }
 
-export async function recoverPageWrites() {
+export function discardOldJournals(
+  database: HistoryDatabase,
+  generation: number,
+) {
+  if (generation === 0) return
+  const legacy = journalPrefix(database, 0)
+  const versioned = database.name + ':leaving:v2:'
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (
+        key.startsWith(legacy) ||
+        (key.startsWith(versioned) &&
+          Number(key.slice(versioned.length).split(':')[0]) < generation)
+      )
+        localStorage.removeItem(key)
+    }
+  } catch {
+    // The IndexedDB generation still prevents old drafts from being replayed.
+  }
+}
+
+export async function recoverPageWrites(database = db) {
+  await database.open()
+  discardOldJournals(database, database.generation)
+  const prefix = journalPrefix(database, database.generation)
   let keys: string[]
   try {
     keys = Object.keys(localStorage).filter((key) => key.startsWith(prefix))
@@ -80,10 +119,10 @@ export async function recoverPageWrites() {
       unreadable++
       continue
     }
-    await db.transaction('rw', db.workspace, async () => {
+    await database.writeTransaction([database.workspace], async () => {
       for (const { before, patch } of changes) {
         const ids = Object.keys(patch) as WorkspaceKey[]
-        const rows = await db.workspace.bulkGet(ids)
+        const rows = await database.workspace.bulkGet(ids)
         // A newer edit from another tab takes precedence over this interrupted edit.
         if (
           rows.every(
@@ -92,7 +131,7 @@ export async function recoverPageWrites() {
               (row?.value ?? null) === patch[ids[i]],
           )
         ) {
-          await writeFields(patch)
+          await applyFields(patch, database)
         }
       }
     })

@@ -43,7 +43,7 @@ test('启动入口打开最新生产页面，同时保留现有离线页面', as
 
   const launched = await context.newPage()
   await launched.goto('/__idle-growth-start__.html')
-  await expect(launched).toHaveURL(/\/overview$/)
+  await expect(launched).toHaveURL(/\/calculator$/)
   expect(await launched.locator('html').getAttribute('data-cached')).toBeNull()
   await expect(offlinePage.locator('html')).toHaveAttribute(
     'data-cached',
@@ -168,7 +168,7 @@ test('安装中断后可重试；新版等待所有旧页关闭并保留旧库�
     const manifest = await protocol.send('Page.getAppManifest')
     expect(manifest.errors).toEqual([])
     expect(JSON.parse(manifest.data!)).toMatchObject({
-      start_url: '/overview',
+      start_url: '/calculator',
       scope: '/',
       display: 'standalone',
     })

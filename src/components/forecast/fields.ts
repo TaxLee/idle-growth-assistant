@@ -6,33 +6,27 @@ import {
   type ForecastMode,
   type ForecastResult,
   type ForecastSettings,
-  type ModelId,
   type RateEstimate,
 } from '../../forecast/predict'
 import type { WorkspaceData } from '../../storage/workspace'
 
-export const modelNames: Record<ModelId, string> = {
-  recent_theil_sen_v1: '按近期增长趋势',
-  segment_average_v1: '本段平均速度',
-  historical_same_context_v1: '参考相同环境下的往期记录',
-  manual_scenario_v1: '按自填速度估算',
-}
-export const settingLabels: Record<keyof ForecastSettings, string> = {
+export const settingLabels = {
   windowHours: '使用最近多少小时的记录',
   minSpanHours: '首末两条记录至少相隔几小时',
   minPairMinutes: '忽略间隔不超过几分钟的记录对',
   staleHours: '多久没记等级就提醒（小时）',
-  highRiskHours: '预测超过多少小时提醒',
-  highRiskLevelFactor: '目标超过已记录最高等级多少倍时提醒',
-}
-function decimal(text: string) {
+} satisfies Partial<Record<keyof ForecastSettings, string>>
+export const settingKeys = Object.keys(
+  settingLabels,
+) as (keyof typeof settingLabels)[]
+export function decimal(text: string) {
   return /^(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(text.trim())
     ? Number(text)
     : NaN
 }
 export function forecastOptions(values: WorkspaceData) {
   const settings = { ...defaultForecastSettings }
-  for (const name of Object.keys(settings) as (keyof ForecastSettings)[]) {
+  for (const name of settingKeys) {
     const field = values[`prediction.${name}`]
     if (field !== undefined) settings[name] = decimal(field)
   }
@@ -47,6 +41,8 @@ export function forecastFromFields(
   estimate: RateEstimate,
   zone: string,
 ): ForecastResult {
+  if (values['prediction.kind'] === 'time')
+    estimate = estimate.timed ?? estimate
   try {
     const kind = values['prediction.kind'] ?? 'level'
     if (kind === 'level') {

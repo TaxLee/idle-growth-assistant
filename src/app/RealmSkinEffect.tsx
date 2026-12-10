@@ -5,7 +5,8 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { historyAt } from '../domain/timeline'
+import { defaultSkinPreference } from '../appearance/skinCatalog'
+import { timelineAt } from '../domain/timeline'
 import { allSkins, findRealmSkin, type RealmSkin } from './realmSkins'
 import { RealmBackdrop } from './RealmBackdrop'
 import { SkinContext, SkinPreviewContext } from './skinContext'
@@ -16,7 +17,7 @@ function FollowRealm({ onReady }: { onReady: (skin?: RealmSkin) => void }) {
   const { snapshot, asOf, error } = useHistorySnapshot()
   const theme = useMemo(() => {
     if (!snapshot || error) return
-    const { context } = historyAt(snapshot.observations, snapshot.events, asOf)
+    const { context } = timelineAt(snapshot, asOf)
     if (!context.uncertainTypes.includes('realm_change'))
       return findRealmSkin(context.state.realmName)
   }, [snapshot, asOf, error])
@@ -62,7 +63,7 @@ function LoadSkin({
 
 export function RealmSkinEffect({ children }: { children: ReactNode }) {
   const { values } = useWorkspace()
-  const preference = values['settings.skin']
+  const preference = values['settings.skin'] ?? defaultSkinPreference
   const follow = preference === 'realm'
   const [observedSkin, setObservedSkin] = useState<RealmSkin>()
   const [candidate, preview] = useState<RealmSkin>()

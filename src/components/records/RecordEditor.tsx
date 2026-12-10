@@ -1,14 +1,12 @@
-import { RealmArtwork } from '../RealmArtwork'
+import { hasCalculatorReading } from '../../domain/calculatorMeasurement'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { repeatedOffsets, wallTime } from '../../domain/historyTime'
 import type { HistoryRecord, Observation } from '../../domain/history'
+import { segmentCycles } from '../../domain/cycles'
 import {
-  canonicalRealmName,
-  realmNames,
-  realmParts,
-  forgottenStages,
-  forgottenRealm,
-} from '../../domain/realms'
+  rebirthLevelDetails,
+  type BoundaryRecord,
+} from '../../domain/rebirthLevel'
 import { sameTimeRecords, type RecordPosition } from '../../domain/recordOrder'
 import { saveRecord } from '../../storage/history'
 import {
@@ -17,22 +15,40 @@ import {
   displayValue,
   draftTime,
   initialDraft,
-  kindLabels,
   type EditorRequest,
   type RecordDraft,
   type Snapshot,
 } from './recordForm'
 
 import { useWorkspace } from '../../app/useWorkspace'
-import type { WorkspaceData, WorkspacePatch } from '../../storage/workspace'
+import { playerDatabase, useSlot } from '../../app/useSlot'
+import {
+  clearFields,
+  entryKeys,
+  type WorkspaceData,
+  type WorkspacePatch,
+} from '../../storage/workspace'
 
 import { availableZones, zoneLabels } from '../../format/timeZones'
+function liveClock(at: number, zone: string) {
+  return wallTime(at, zone).slice(0, 16)
+}
+
 function resumedDraft(
   values: WorkspaceData,
   request: EditorRequest,
   zone: string,
+  history: Snapshot,
 ) {
   const draft = initialDraft(request, zone, Date.now())
+  if (request.existing) {
+    const boundary = rebirthLevelDetails(
+      segmentCycles(history.observations, history.events),
+      history.events,
+      request.existing.id,
+    )
+    draft.finalLevel = boundary?.answer ?? ''
+  }
   const matches =
     !!values['entry.id'] &&
     values['entry.kind'] === request.kind &&
@@ -40,20 +56,19 @@ function resumedDraft(
     values['entry.reset'] === request.reset?.id
   if (matches) {
     for (const key of Object.keys(draft) as (keyof RecordDraft)[]) {
+      // Old level forms had a dormant blank finalLevel field reserved for event drafts.
+      if (key === 'finalLevel' && values['entry.dayOnly'] !== undefined)
+        continue
       const value = values[`entry.${key}`]
       if (value === undefined) continue
-      if (key === 'dayOnly') draft.dayOnly = value === '1'
-      else draft[key] = value
+      draft[key] = value
     }
   }
-  if (request.kind === 'realm' || request.kind === 'level')
-    draft.name = canonicalRealmName(draft.name)
   const autoTime = matches
     ? values['entry.autoTime'] === '1'
     : !request.existing && !request.reset
   if (autoTime) {
-    draft.instant = wallTime(Date.now(), zone).slice(0, 16)
-    draft.day = draft.instant.slice(0, 10)
+    draft.instant = liveClock(Date.now(), zone)
   }
   return {
     draft,
@@ -69,7 +84,10 @@ interface Props {
   routeSearch?: string
   resumeDraft?: boolean
   focus: boolean
+  quickLevel?: boolean
+  onCancelEdit?: () => void
   onOpen: (request: EditorRequest) => void
+  onDiscardAndOpen?: (request: EditorRequest) => void
   onSaved: (row: HistoryRecord) => void
 }
 
@@ -81,16 +99,11 @@ function defaultSlot(
   if (keep) return 'keep'
   const reset = request.reset
   if (reset && peers.some((r) => r.id === reset.id)) return reset.id
-  if (request.kind === 'rebirth') {
-    const ones = peers.filter((r) => 'level' in r && r.level === '1')
-    const suggested = ones.find((r) => r.id !== peers[0]?.id) ?? ones[0]
-    if (suggested) return suggested.id
-  }
   return 'last'
 }
 
 interface Confirmation {
-  row: HistoryRecord
+  row: BoundaryRecord
   position: RecordPosition
   revision: number
   message: string
@@ -100,12 +113,16 @@ export function RecordEditor({
   history,
   resumeDraft = true,
   routeSearch = '',
+  quickLevel = false,
   request,
   focus,
   onOpen,
+  onCancelEdit,
+  onDiscardAndOpen = onOpen,
   onSaved,
 }: Props) {
   const { values, write } = useWorkspace()
+  const activeSlot = useSlot()
   const [initialZone] = useState(() =>
     resumeDraft &&
     values['entry.kind'] === request.kind &&
@@ -117,7 +134,7 @@ export function RecordEditor({
         history.settings.timeZone),
   )
   const [initial] = useState(() =>
-    resumedDraft(resumeDraft ? values : {}, request, initialZone),
+    resumedDraft(resumeDraft ? values : {}, request, initialZone, history),
   )
   const [autoTime, setAutoTime] = useState(initial.autoTime)
   const [draft, setDraft] = useState(initial.draft)
@@ -136,12 +153,8 @@ export function RecordEditor({
   useEffect(() => {
     if (!autoTime || confirmation) return
     function refresh() {
-      const instant = wallTime(Date.now(), zone).slice(0, 16)
-      setDraft((d) =>
-        d.instant === instant
-          ? d
-          : { ...d, instant, day: instant.slice(0, 10) },
-      )
+      const instant = liveClock(Date.now(), zone)
+      setDraft((d) => (d.instant === instant ? d : { ...d, instant }))
     }
     const interval = window.setInterval(refresh, 10000)
     window.addEventListener('focus', refresh)
@@ -149,12 +162,15 @@ export function RecordEditor({
       window.clearInterval(interval)
       window.removeEventListener('focus', refresh)
     }
-  }, [autoTime, confirmation, zone])
+  }, [autoTime, confirmation, request.kind, zone])
   const first = useRef<HTMLInputElement>(null)
-  const realmSelect = useRef<HTMLSelectElement>(null)
+  const existingId = request.existing?.id
   useEffect(() => {
-    if (focus) (first.current ?? realmSelect.current)?.focus()
-  }, [focus])
+    if (!focus) return
+    const input = first.current
+    input?.focus()
+    if (request.kind === 'level' && existingId) first.current?.select()
+  }, [focus, request.kind, existingId])
   const repeated = useMemo(
     () => repeatedOffsets(draft.instant, zone),
     [draft.instant, zone],
@@ -170,7 +186,7 @@ export function RecordEditor({
   let timestamp: number | undefined
   try {
     const time = draftTime(draft, request, zone)
-    if (time.precision !== 'date') timestamp = time.timestamp
+    timestamp = time.timestamp
   } catch {
     /* Incomplete input is validated on submit. */
   }
@@ -182,10 +198,7 @@ export function RecordEditor({
     [all, timestamp, request.existing?.id],
   )
   const original = request.existing
-  const keep =
-    !!original &&
-    original.time.precision !== 'date' &&
-    original.time.timestamp === timestamp
+  const keep = !!original && original.time.timestamp === timestamp
   const slot = position ?? defaultSlot(request, peers, keep)
   function saveDraft(
     next: RecordDraft,
@@ -193,6 +206,7 @@ export function RecordEditor({
     slot: string | undefined,
   ) {
     const patch: WorkspacePatch = {
+      ...(values['entry.dayOnly'] !== undefined && clearFields(entryKeys)),
       'entry.kind': request.kind,
       'entry.route': routeSearch,
       'entry.id': id,
@@ -204,18 +218,14 @@ export function RecordEditor({
       'entry.position': slot ?? null,
     }
     for (const key of Object.keys(next) as (keyof RecordDraft)[]) {
-      patch[`entry.${key}`] =
-        key === 'dayOnly' ? (next.dayOnly ? '1' : '0') : next[key]
+      patch[`entry.${key}`] = next[key]
     }
     write(patch)
   }
   function change<K extends keyof RecordDraft>(key: K, value: RecordDraft[K]) {
     const next = { ...draft, [key]: value }
-    if (key === 'instant' && next.instant) next.day = next.instant.slice(0, 10)
-    if (key === 'dayOnly' && !value && next.instant.slice(0, 10) !== next.day)
-      next.instant = ''
     if (key === 'instant') next.offset = ''
-    const timeChanged = ['instant', 'day', 'dayOnly', 'offset'].includes(key)
+    const timeChanged = key === 'instant' || key === 'offset'
     saveDraft(
       next,
       autoTime && !timeChanged,
@@ -231,7 +241,7 @@ export function RecordEditor({
     }
   }
   async function persist(
-    row: HistoryRecord,
+    row: BoundaryRecord,
     placement: RecordPosition,
     revision: number,
     asOf: number,
@@ -239,13 +249,17 @@ export function RecordEditor({
   ) {
     setBusy(true)
     try {
-      const saved = await saveRecord(row, {
-        mode,
-        position: placement,
-        expectedRevision: revision,
-        draftId: id,
-        asOf,
-      })
+      const saved = await saveRecord(
+        row,
+        {
+          mode,
+          position: placement,
+          expectedRevision: revision,
+          draftId: id,
+          asOf,
+        },
+        playerDatabase(activeSlot),
+      )
       onSaved(saved)
     } catch (problem) {
       setError(
@@ -281,11 +295,10 @@ export function RecordEditor({
       const row = buildRecord(draft, request, zone, id, automaticTime)
       let submittedSlot = slot
       if (automaticTime && automaticTime.timestamp !== timestamp) {
-        const instant = wallTime(automaticTime.timestamp, zone).slice(0, 16)
+        const instant = liveClock(automaticTime.timestamp, zone)
         setDraft((previous) => ({
           ...previous,
           instant,
-          day: instant.slice(0, 10),
         }))
         submittedSlot = defaultSlot(
           request,
@@ -300,7 +313,7 @@ export function RecordEditor({
       if (!original && 'level' in row) {
         const peers = history.observations.filter(
           (o) =>
-            (o.sourceFileId || o.calculator) &&
+            (row.level === '1' || o.sourceFileId || hasCalculatorReading(o)) &&
             o.level === row.level &&
             o.time.timestamp === row.time.timestamp,
         )
@@ -331,180 +344,150 @@ export function RecordEditor({
   }
   function reload() {
     const latest = original && all.find((r) => r.id === original.id)
-    onOpen(
-      latest
+    onDiscardAndOpen(
+      latest && ('level' in latest || latest.type === 'rebirth')
         ? { kind: request.kind, existing: latest, revision: history.revision }
         : { kind: request.kind },
     )
   }
-  const kind = request.kind
-  const originalRealm =
-    original && 'type' in original && original.type === 'realm_change'
-      ? canonicalRealmName(original.realmName ?? '')
-      : ''
-  const selectedRealm = realmParts(draft.name)
-  const legacyRealms = [...new Set([originalRealm, initial.draft.name])].filter(
-    (name) => name && !realmNames.includes(realmParts(name).parent),
+  const button = confirmation ? '仍然保存' : original ? '保存修改' : '保存等级'
+  const timeFields = (
+    <label>
+      记录时间
+      <input
+        type="datetime-local"
+        step="1"
+        value={draft.instant}
+        onChange={(e) => change('instant', e.target.value)}
+      />
+    </label>
   )
-  const label =
-    kind === 'rebirth' ? '转生时间' : kind === 'level' ? '记录时间' : '变化时间'
-  const button = confirmation
-    ? kind === 'rebirth'
-      ? '确认转生'
-      : '仍然保存'
-    : kind === 'rebirth'
-      ? '预览转生'
-      : original
-        ? '保存修改'
-        : kind === 'level'
-          ? '保存等级'
-          : '保存事件'
+  function cancel() {
+    if (original && onCancelEdit) onCancelEdit()
+    else if (original || request.reset) onDiscardAndOpen({ kind: 'level' })
+    else setConfirmation(undefined)
+  }
+  const actions = (
+    <>
+      {overlap && (
+        <fieldset>
+          <legend>同一时刻已有相同等级</legend>
+          {overlap.peers.map((peer) => (
+            <button
+              type="button"
+              key={peer.id}
+              onClick={() =>
+                void persist(
+                  {
+                    ...peer,
+                    ...(overlap.row.note && { note: overlap.row.note }),
+                  },
+                  'keep',
+                  overlap.revision,
+                  Date.now(),
+                  'edit',
+                )
+              }
+            >
+              对应已有记录 · {displayValue(peer)} · 顺序 {peer.sequence}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => {
+              const message = changeConfirmation(
+                overlap.row,
+                all,
+                overlap.position,
+              )
+              if (message) setConfirmation({ ...overlap, message })
+              else
+                void persist(
+                  overlap.row,
+                  overlap.position,
+                  overlap.revision,
+                  Date.now(),
+                )
+              setOverlap(undefined)
+            }}
+          >
+            独立记录，保留两条
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setOverlap(undefined)}
+          >
+            取消匹配
+          </button>
+        </fieldset>
+      )}
+      {confirmation && (
+        <p role="status" className="my-3 wrap-anywhere text-sky-200">
+          {confirmation.message}
+        </p>
+      )}
+      {error && <p role="alert">{error}</p>}
+      {stale && (
+        <p role="alert">
+          本地历史已更改，请重新载入表单核对。
+          <button type="button" className="secondary" onClick={reload}>
+            重新载入表单
+          </button>
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="submit" disabled={stale || !!overlap}>
+          {button}
+        </button>
+        {(original || confirmation || request.reset) && (
+          <button type="button" className="secondary" onClick={cancel}>
+            取消{original ? '编辑' : confirmation ? '预览' : '补记'}
+          </button>
+        )}
+      </div>
+    </>
+  )
   return (
     <section
       className="mist-warm-panel history-panel scroll-mt-4"
       id="entry"
       aria-labelledby="entry-title"
     >
-      <h2 id="entry-title">
-        {original ? '编辑记录' : kind === 'level' ? '快捷录入' : '补记历史事件'}
+      <h2 id="entry-title" tabIndex={-1}>
+        {original ? '编辑等级记录' : '记录等级'}
       </h2>
       <form onSubmit={(e) => submit(e, Date.now())} noValidate>
         <fieldset disabled={busy}>
-          {!original && (
-            <h3>{kind === 'level' ? '记录等级' : kindLabels[kind]}</h3>
-          )}
-          {original && (
-            <p className="text-sm">
-              {kindLabels[kind]} · {displayValue(original)}
-            </p>
-          )}
-          {kind === 'level' && (
-            <label>
-              等级
-              <input
-                ref={first}
-                required
-                inputMode="numeric"
-                value={draft.level}
-                onChange={(e) => change('level', e.target.value)}
-                placeholder="例如 1,000,000级"
-              />
-            </label>
-          )}
-          {(kind === 'rebirth' ||
-            (kind === 'level' &&
-              /^0*1(?:级)?$/.test(draft.level.replaceAll(/\s/g, '')))) && (
-            <p className="text-sm text-sky-200">
-              {kind === 'rebirth'
-                ? '转生时的等级自动记为 1 级。'
-                : '这条 1 级记录会作为新一轮的转生时间。'}
-            </p>
-          )}
-          {(kind === 'level' || kind === 'realm') && (
-            <label>
-              秘境名（可选）
-              <select
-                ref={realmSelect}
-                value={selectedRealm.parent}
-                onChange={(e) => change('name', e.target.value)}
-              >
-                <option value="">未选择</option>
-                {[...legacyRealms, ...realmNames].map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {(kind === 'level' || kind === 'realm') &&
-            selectedRealm.parent === forgottenRealm && (
+          <label>
+            等级
+            <input
+              ref={first}
+              required
+              inputMode="numeric"
+              enterKeyHint="done"
+              value={draft.level}
+              readOnly={!!original && 'type' in original}
+              onChange={(e) => change('level', e.target.value)}
+              placeholder="例如 1,000,000级"
+            />
+          </label>
+          {/^0*1(?:级)?$/.test(draft.level.replaceAll(/\s/g, '')) &&
+            (original && ('type' in original || original.level === '1') ? (
               <label>
-                <span className="stage-label">
-                  {selectedRealm.stage && <RealmArtwork name={draft.name} />}
-                  遗忘次元阶段（可选）
-                </span>
-                <select
-                  value={selectedRealm.stage}
-                  onChange={(e) =>
-                    change(
-                      'name',
-                      e.target.value
-                        ? forgottenRealm + ' · ' + e.target.value
-                        : forgottenRealm,
-                    )
-                  }
-                >
-                  <option value="">未选择阶段</option>
-                  {forgottenStages.map((stage) => (
-                    <option key={stage}>{stage}</option>
-                  ))}
-                </select>
+                转生前等级（选填）
+                <input
+                  inputMode="numeric"
+                  value={draft.finalLevel}
+                  onChange={(e) => change('finalLevel', e.target.value)}
+                  placeholder="留空时按上轮记录估计"
+                />
               </label>
-            )}
-          {(kind === 'talent' || kind === 'upgrade' || kind === 'version') && (
-            <label>
-              {
-                {
-                  talent: '异能阶级',
-                  upgrade: '强化名称',
-                  version: '游戏版本',
-                }[kind]
-              }
-              <input
-                ref={first}
-                value={draft.name}
-                required
-                onChange={(e) => change('name', e.target.value)}
-              />
-            </label>
-          )}
-          {kind === 'talent' && (
-            <label>
-              经验显示值（可选）
-              <input
-                value={draft.bonus}
-                placeholder="例如 255%"
-                onChange={(e) => change('bonus', e.target.value)}
-              />
-            </label>
-          )}
-          {kind !== 'level' && kind !== 'rebirth' && (
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={draft.dayOnly}
-                onChange={(e) => change('dayOnly', e.target.checked)}
-              />
-              只确定日期
-            </label>
-          )}
-          {kind === 'level' && !original && autoTime && (
-            <p className="text-sm text-slate-400">
-              保存时记录当前时间 · {zone}
-            </p>
-          )}
-          {draft.dayOnly ? (
-            <label>
-              变化日期
-              <input
-                type="date"
-                value={draft.day}
-                onChange={(e) => change('day', e.target.value)}
-              />
-            </label>
-          ) : (
-            <label>
-              {label}
-              <input
-                ref={kind === 'rebirth' ? first : undefined}
-                type="datetime-local"
-                step="1"
-                value={draft.instant}
-                onChange={(e) => change('instant', e.target.value)}
-              />
-            </label>
-          )}
+            ) : (
+              <p className="text-sm text-sky-200">1 级将开启新一轮。</p>
+            ))}
+          {quickLevel && actions}
+          {timeFields}
           <details className="entry-options">
             <summary>选择时区</summary>
             <label>
@@ -515,8 +498,7 @@ export function RecordEditor({
                   const nextZone = e.target.value
                   const next = { ...draft, zoneOverride: nextZone, offset: '' }
                   if (autoTime) {
-                    next.instant = wallTime(Date.now(), nextZone).slice(0, 16)
-                    next.day = next.instant.slice(0, 10)
+                    next.instant = liveClock(Date.now(), nextZone)
                   }
                   saveDraft(next, autoTime, undefined)
                   setPosition(undefined)
@@ -538,7 +520,7 @@ export function RecordEditor({
                 ))}
               </select>
             </label>
-            {draft.instant && !draft.dayOnly && repeated && (
+            {draft.instant && repeated && (
               <label>
                 重复时刻
                 <select
@@ -577,26 +559,6 @@ export function RecordEditor({
               </select>
             </label>
           )}
-          {kind === 'rebirth' && (
-            <label>
-              转生前的最终等级（可选）
-              <input
-                inputMode="numeric"
-                value={draft.finalLevel}
-                onChange={(e) => change('finalLevel', e.target.value)}
-              />
-            </label>
-          )}
-          {(kind === 'rebirth' || kind === 'upgrade') && (
-            <label>
-              {kind === 'rebirth' ? '实际结算神力（可选）' : '消耗神力（可选）'}
-              <input
-                value={draft.amount}
-                onChange={(e) => change('amount', e.target.value)}
-                placeholder="原始整数或带单位，例如 1 AA"
-              />
-            </label>
-          )}
           <label>
             备注（可选）
             <textarea
@@ -605,99 +567,7 @@ export function RecordEditor({
               onChange={(e) => change('note', e.target.value)}
             />
           </label>
-          {overlap && (
-            <fieldset>
-              <legend>同一时刻已有相同等级</legend>
-              {overlap.peers.map((peer) => (
-                <button
-                  type="button"
-                  key={peer.id}
-                  onClick={() =>
-                    void persist(
-                      {
-                        ...peer,
-                        ...(overlap.row.note && { note: overlap.row.note }),
-                        ...(overlap.row.observedRealm && {
-                          observedRealm: overlap.row.observedRealm,
-                        }),
-                      },
-                      'keep',
-                      overlap.revision,
-                      Date.now(),
-                      'edit',
-                    )
-                  }
-                >
-                  对应已有记录 · {displayValue(peer)} · 顺序 {peer.sequence}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => {
-                  const message = changeConfirmation(
-                    overlap.row,
-                    all,
-                    overlap.position,
-                  )
-                  if (message) setConfirmation({ ...overlap, message })
-                  else
-                    void persist(
-                      overlap.row,
-                      overlap.position,
-                      overlap.revision,
-                      Date.now(),
-                    )
-                  setOverlap(undefined)
-                }}
-              >
-                独立记录，保留两条
-              </button>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => setOverlap(undefined)}
-              >
-                取消匹配
-              </button>
-            </fieldset>
-          )}
-          {confirmation && (
-            <p role="status" className="my-3 wrap-anywhere text-sky-200">
-              {confirmation.message}
-            </p>
-          )}
-          {error && <p role="alert">{error}</p>}
-          {stale && (
-            <p role="alert">
-              本地历史已更改，请重新载入表单核对。
-              <button type="button" className="secondary" onClick={reload}>
-                重新载入表单
-              </button>
-            </p>
-          )}
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button type="submit" disabled={stale || !!overlap}>
-              {button}
-            </button>
-            {(original ||
-              confirmation ||
-              request.reset ||
-              kind !== 'level') && (
-              <button
-                type="button"
-                className="secondary"
-                onClick={() =>
-                  original ||
-                  request.reset ||
-                  (!confirmation && kind !== 'level')
-                    ? onOpen({ kind: 'level' })
-                    : setConfirmation(undefined)
-                }
-              >
-                取消{original ? '编辑' : confirmation ? '预览' : '补记'}
-              </button>
-            )}
-          </div>
+          {!quickLevel && actions}
         </fieldset>
       </form>
     </section>

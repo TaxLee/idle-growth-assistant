@@ -4,7 +4,7 @@ set -e
 cd -- "$(dirname -- "$0")"
 
 port=5173
-launcher_version='2026-12-09.3'
+launcher_version='2026-12-10.22'
 url="http://127.0.0.1:$port/"
 fetch_local() {
   /usr/bin/curl -q --noproxy '*' -fsS --max-time 2 "$1" 2>/dev/null

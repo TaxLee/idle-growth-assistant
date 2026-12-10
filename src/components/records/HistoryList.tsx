@@ -1,13 +1,18 @@
+import { rebirthLevelDetails } from '../../domain/rebirthLevel'
+import { panelFields } from '../../domain/history'
+import { attributeNames } from '../../domain/workbookScenario'
+import { ReceiptDetails } from './ReceiptDetails'
+import { ledgerDiscrepancies } from '../../domain/rebirthLedger'
 import { Link } from 'react-router'
 import {
   measurementMismatch,
+  hasCalculatorReading,
   workbookZone,
 } from '../../domain/calculatorMeasurement'
 import { currentKeys } from '../../storage/workspace'
 import { useMemo, useState } from 'react'
 import {
   compareTimed,
-  knownRealmChange,
   type HistoryRecord,
   type Instant,
   type Observation,
@@ -21,7 +26,6 @@ import {
 import { type Cycle, type segmentCycles } from '../../domain/cycles'
 import { observedDailyRate } from '../../analysis/overview'
 import { deleteRecord } from '../../storage/history'
-import { csvRows } from '../../import/csv'
 import {
   displayNote,
   displayTime,
@@ -33,6 +37,7 @@ import {
 } from './recordForm'
 
 import { useWorkspace } from '../../app/useWorkspace'
+import { playerDatabase, useSlot } from '../../app/useSlot'
 
 type Grouping = ReturnType<typeof segmentCycles>
 interface Props {
@@ -126,31 +131,22 @@ function download(rows: Observation[], zone: string, format: 'txt' | 'csv') {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-function originalLine(row: HistoryRecord, history: Snapshot) {
-  const source = history.sources.find((s) => s.id === row.sourceFileId)
-  if (!source) return
-  if (source.format === 'txt')
-    return source.rawText.split(/\r\n?|\n/)[row.sourceLine! - 1]
-  for (const item of csvRows(source.rawText.replace(/^\uFEFF/, '')))
-    if (item.lineNumber === row.sourceLine) return item.rawText
-}
-
 export function HistoryList({ history, grouping, onOpen }: Props) {
   const { values, write } = useWorkspace()
+  const slot = useSlot()
   const types = new Set<string>([
     'level',
     'realm',
     ...history.events.map(kindOf),
   ])
   if (history.observations.some((o) => o.level === '1')) types.add('rebirth')
-  if (history.observations.some((o) => o.calculator)) types.add('calculator')
+  if (history.observations.some(hasCalculatorReading)) types.add('calculator')
   const preferredKind = values['filter.kind'] ?? 'all'
   const kind = types.has(preferredKind) ? preferredKind : 'all'
   const day = values['filter.day'] ?? ''
   const [cycle, setCycle] = useState('all')
   const [limit, setLimit] = useState(20)
   const [pending, setPending] = useState<{ id: string; revision: number }>()
-  const [sourceId, setSourceId] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -158,6 +154,10 @@ export function HistoryList({ history, grouping, onOpen }: Props) {
     grouping.cycles.find(
       (c) => c.id === cycle || 'cycle:' + c.observations[0]?.id === cycle,
     )?.id ?? 'all'
+  const issues = useMemo(
+    () => ledgerDiscrepancies(history.events, history.balances),
+    [history],
+  )
   const zone = history.settings.timeZone
   const membership = useMemo(
     () => cycleMembership(grouping.cycles, history),
@@ -190,9 +190,7 @@ export function HistoryList({ history, grouping, onOpen }: Props) {
             (kind === 'realm' &&
               'level' in item.row &&
               !!item.row.observedRealm) ||
-            (kind === 'calculator' &&
-              'level' in item.row &&
-              !!item.row.calculator) ||
+            (kind === 'calculator' && hasCalculatorReading(item.row)) ||
             (kind === 'rebirth' &&
               'level' in item.row &&
               item.row.level === '1' &&
@@ -232,9 +230,9 @@ export function HistoryList({ history, grouping, onOpen }: Props) {
     setBusy(true)
     setError('')
     try {
-      await deleteRecord(pending.id, pending.revision)
+      await deleteRecord(pending.id, pending.revision, playerDatabase(slot))
       setPending(undefined)
-      setNotice('记录已删除，周期已重新计算。')
+      setNotice('记录已删除。')
     } catch (problem) {
       setError(
         problem instanceof Error ? problem.message : '删除失败，请重试。',
@@ -321,10 +319,16 @@ export function HistoryList({ history, grouping, onOpen }: Props) {
       <ul className="divide-y divide-slate-800">
         {rows.slice(0, limit).map((row) => {
           const entryKind = kindOf(row)
+          const isBoundary =
+            'type' in row ? row.type === 'rebirth' : row.level === '1'
+          const boundary = isBoundary
+            ? rebirthLevelDetails(grouping, history.events, row.id)
+            : undefined
+          const editable = 'level' in row ? row : boundary?.owner
+          const note = displayNote(row)
           const start = cycleOf.get(row.id)?.startTime
           const mismatch =
             'level' in row && row.calculator && measurementMismatch(row, start)
-          const source = history.sources.find((s) => s.id === row.sourceFileId)
           return (
             <li key={row.id} className="py-3">
               <article
@@ -344,29 +348,72 @@ export function HistoryList({ history, grouping, onOpen }: Props) {
                 <p className="mt-1 text-sm tabular-nums">
                   {displayTime(row, zone)}
                 </p>
-                {'type' in row && row.type === 'rebirth' && (
+                {boundary && (
                   <p className="text-sm">
-                    {row.confirmedFinalLevel &&
-                      '转生前的最终等级 ' + row.confirmedFinalLevel + ' · '}
-                    实际结算神力{' '}
-                    {row.actualSettledPowerRaw === undefined
-                      ? '未填写'
-                      : row.actualSettledPowerRaw + ' 原始神力'}
+                    转生前等级 ·{' '}
+                    {boundary.level
+                      ? BigInt(boundary.level).toLocaleString('zh-CN') +
+                        ' 级（' +
+                        {
+                          confirmed: '已记录',
+                          observed: '同刻实测',
+                          estimated: '按上轮最后记录估计',
+                          unknown: '',
+                        }[boundary.source] +
+                        '）'
+                      : '上轮暂无记录可估计'}
                   </p>
                 )}
+                {'type' in row &&
+                  row.type === 'rebirth' &&
+                  row.actualSettledPowerRaw !== undefined && (
+                    <p className="text-sm">
+                      实际结算神力 {row.actualSettledPowerRaw} 原始神力
+                    </p>
+                  )}
                 {'type' in row &&
                   row.type === 'upgrade' &&
                   row.costPowerRaw !== undefined && (
                     <p className="text-sm">消耗 {row.costPowerRaw} 原始神力</p>
                   )}
+                {'type' in row &&
+                  (row.type === 'rebirth' || row.type === 'upgrade') && (
+                    <ReceiptDetails
+                      event={row}
+                      history={history}
+                      issues={issues.get(row.id)}
+                    />
+                  )}
                 {'level' in row && row.observedRealm && (
                   <p className="text-sm">秘境 · {row.observedRealm}</p>
                 )}
+                {'level' in row && row.observedPanel && (
+                  <p>
+                    面板实测 ·{' '}
+                    {panelFields
+                      .flatMap((key, i) =>
+                        row.observedPanel?.[key] === undefined
+                          ? []
+                          : [attributeNames[i] + ' ' + row.observedPanel[key]],
+                      )
+                      .join('、')}
+                  </p>
+                )}
+                {'level' in row && row.observedBalanceRaw !== undefined && (
+                  <p>可用余额实测 · {row.observedBalanceRaw} 原始神力</p>
+                )}
+                {'level' in row &&
+                  row.calculatorReading?.experiencePerMinute !== undefined && (
+                    <p className="text-sm">
+                      每分钟经验 {row.calculatorReading.experiencePerMinute}{' '}
+                      {row.calculatorReading.experienceUnit}
+                    </p>
+                  )}
                 {'level' in row && row.calculator && (
                   <p className="text-sm">
-                    计算器实测 · 每分钟经验 {row.calculator.experiencePerMinute}{' '}
-                    {row.calculator.experienceUnit} ·{' '}
-                    {mismatch ? '暂不纳入估算：' + mismatch : '快照与记录一致'}
+                    每分钟经验 {row.calculator.experiencePerMinute}{' '}
+                    {row.calculator.experienceUnit}
+                    {mismatch && ' · ' + mismatch}
                     {mismatch && (
                       <Link
                         className="ml-2 underline"
@@ -418,50 +465,23 @@ export function HistoryList({ history, grouping, onOpen }: Props) {
                     )}
                   </p>
                 )}
-                {row.note && (
-                  <p className="mt-1 whitespace-pre-wrap">{displayNote(row)}</p>
-                )}
+                {note && <p className="mt-1 whitespace-pre-wrap">{note}</p>}
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    className="secondary"
-                    onClick={() =>
-                      onOpen({
-                        kind: entryKind,
-                        existing: row,
-                        revision: history.revision,
-                      })
-                    }
-                  >
-                    编辑
-                  </button>
-                  {'level' in row &&
-                    row.level === '1' &&
-                    !paired.has(row.id) && (
-                      <button
-                        type="button"
-                        className="secondary"
-                        onClick={() =>
-                          onOpen({
-                            kind: 'rebirth',
-                            reset: row,
-                            revision: history.revision,
-                          })
-                        }
-                      >
-                        补记转生详情
-                      </button>
-                    )}
-                  <button
-                    type="button"
-                    className="secondary"
-                    aria-expanded={sourceId === row.id}
-                    onClick={() =>
-                      setSourceId(sourceId === row.id ? '' : row.id)
-                    }
-                  >
-                    查看来源
-                  </button>
+                  {editable && (
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() =>
+                        onOpen({
+                          kind: 'level',
+                          existing: editable,
+                          revision: history.revision,
+                        })
+                      }
+                    >
+                      编辑
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="secondary"
@@ -474,80 +494,6 @@ export function HistoryList({ history, grouping, onOpen }: Props) {
                     删除
                   </button>
                 </div>
-                {sourceId === row.id && (
-                  <div className="mt-2 text-sm">
-                    <p>
-                      {source
-                        ? (source.fileName ||
-                            source.format.toUpperCase() + ' 原文') +
-                          ' · 第 ' +
-                          row.sourceLine +
-                          ' 行'
-                        : row.source === 'screenshot'
-                          ? '截图识别 · 玩家确认'
-                          : row.source === 'manual'
-                            ? 'level' in row && row.calculator
-                              ? row.revisions?.some(
-                                  (r) => 'level' in r.row && !r.row.calculator,
-                                )
-                                ? '手动录入 · 后经计算器核对'
-                                : '收益计算器 · 玩家确认'
-                              : '手动录入'
-                            : '玩家确认的历史说明'}
-                      {row.editedAt !== undefined && ' · 已手动修订'}
-                    </p>
-                    {'level' in row && row.screenshotText && (
-                      <pre className="whitespace-pre-wrap wrap-anywhere">
-                        {row.screenshotText}
-                      </pre>
-                    )}
-                    {history.sources.flatMap((s) =>
-                      (s.matches ?? [])
-                        .filter((m) => m.recordId === row.id)
-                        .map((m) => (
-                          <div key={s.id}>
-                            <p>
-                              已核对的导入原文 ·{' '}
-                              {s.fileName ?? s.format.toUpperCase()} · 第{' '}
-                              {m.line} 行
-                            </p>
-                            <pre className="whitespace-pre-wrap wrap-anywhere">
-                              {originalLine(
-                                {
-                                  ...row,
-                                  sourceFileId: s.id,
-                                  sourceLine: m.line,
-                                },
-                                history,
-                              )}
-                            </pre>
-                          </div>
-                        )),
-                    )}
-                    {row.revisions?.map(
-                      (v, i) =>
-                        'level' in v.row &&
-                        v.row.calculator && (
-                          <p key={i}>
-                            修订前实测 · {v.row.calculator.observedAt} ·{' '}
-                            {v.row.calculator.level} 级 ·{' '}
-                            {v.row.calculator.experiencePerMinute}{' '}
-                            {v.row.calculator.experienceUnit} · 原值{' '}
-                            {v.row.calculator.current.join(' / ')}
-                          </p>
-                        ),
-                    )}
-                    {source && (
-                      <pre className="mt-1 whitespace-pre-wrap wrap-anywhere">
-                        {originalLine(row, history)}
-                      </pre>
-                    )}
-                    {row.source === 'confirmed_history' &&
-                      row.id === knownRealmChange().id && (
-                        <p>原始说明 · 2026-10-19 进入遗忘 IV，具体时刻未知。</p>
-                      )}
-                  </div>
-                )}
                 {pending?.id === row.id && (
                   <div
                     role="group"
@@ -555,8 +501,12 @@ export function HistoryList({ history, grouping, onOpen }: Props) {
                     className="mt-3 rounded border border-amber-900 p-3"
                   >
                     <p>
-                      确认删除这条{kindLabels[entryKind]}
-                      ？周期和统计将重新计算。
+                      确认删除这条{kindLabels[entryKind]}？
+                      {history.balances.some(
+                        (b) =>
+                          b.eventId === row.id &&
+                          b.versions.at(-1)?.powerRaw != null,
+                      ) && '此事件的余额快照也将撤回。'}
                     </p>
                     <div className="mt-2 flex flex-wrap gap-2">
                       <button
@@ -594,10 +544,7 @@ export function HistoryList({ history, grouping, onOpen }: Props) {
       {exportable.length > 0 && (
         <details className="mt-3">
           <summary className="min-h-11">导出筛选后的等级记录</summary>
-          <p className="mb-2 text-sm">
-            CSV 包含 UTC 时间、等级与备注，TXT 使用 {zone}{' '}
-            的当地时间。事件和原始来源可从设置页备份。
-          </p>
+          <p className="mb-2 text-sm">CSV 使用 UTC 时间，TXT 使用 {zone}。</p>
           <div className="flex gap-2">
             <button
               className="secondary"

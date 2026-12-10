@@ -144,8 +144,9 @@ export function ObservationChart({
       {pointCount ? (
         <>
           <p className="my-2 text-xs text-slate-400">
-            圆点为实测等级{chart.projected.length === 3 && '，菱形为指定预测点'}{' '}
-            · {chart.unit} · {pointCount} 条等级记录 · {zone}
+            实线与圆点为实测
+            {chart.projected.length === 3 && '，虚线与菱形为预测'} ·{' '}
+            {chart.unit} · {pointCount} 条等级记录 · {zone}
           </p>
           {chart.plottable ? (
             <>
@@ -190,7 +191,6 @@ export function ObservationChart({
           <div className="chart-caption" aria-live="polite">
             {projected.length === 3 ? (
               <>
-                <p>实线为历史观测，虚线从最后实测延伸至所选时段。</p>
                 {projected.slice(1).map((p) => (
                   <p key={p.label}>
                     <strong>{p.label}</strong> ·{' '}
@@ -198,12 +198,9 @@ export function ObservationChart({
                     {formatGamePower(p.raw)}
                   </p>
                 ))}
-                {projected[2].warnings.length > 0 && (
-                  <p>{projected[2].warnings.join(' ')}</p>
-                )}
               </>
             ) : (
-              <p>{rate.warnings.at(-1) ?? '当前时段缺少可用预测。'}</p>
+              <p>当前时段暂无预测。</p>
             )}
           </div>
           <PointList key={all ? 'all' : 'current'} chart={chart} zone={zone} />

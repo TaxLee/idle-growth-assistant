@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import text from '../../fixtures/level_history_2026.txt?raw'
 import regression from '../../fixtures/power_regression.json'
 import { previewImport } from '../import/records'
+import { integerCubeRoot } from '../domain/power'
 import { estimateRate, predict } from './predict'
 
 const history = previewImport(text, {
@@ -106,13 +107,13 @@ test('12/08 固定截点未完成轮：外推锚点、模型样本与旧日期�
     estimatedPowerRaw: '2149136156304649000000',
     lastObservedLevel: '12904900',
     estimatedAt: asOf,
-    modelId: 'recent_theil_sen_v1',
+    modelId: 'latest_interval_v1',
   })
   const source = new Set(
     h.observations
       .filter(
         (o) =>
-          o.time.timestamp >= asOf - 48 * 3600000 && o.time.timestamp <= asOf,
+          o.time.timestamp >= at('12-08 00:32') && o.time.timestamp <= asOf,
       )
       .map((o) => o.id),
   )
@@ -143,8 +144,11 @@ test('六档概览预测共用最后实测，时段从当前截点起算', async
     expect(chartForecast(rate, hours).map((p) => [p.timestamp, p.raw])).toEqual(
       [
         [last, raw],
-        [asOf, raw + 6n * 10n ** 18n],
-        [asOf + hours * 3600000, raw + BigInt(6 + hours) * 10n ** 18n],
+        [asOf, integerCubeRoot(raw + 6n * 10n ** 18n) ** 3n],
+        [
+          asOf + hours * 3600000,
+          integerCubeRoot(raw + BigInt(6 + hours) * 10n ** 18n) ** 3n,
+        ],
       ],
     )
   }

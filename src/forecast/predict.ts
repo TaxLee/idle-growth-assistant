@@ -5,6 +5,9 @@ import {
   powerFromLevel,
 } from '../domain/power'
 import { estimateRate, validInstant } from './estimate'
+import type { HistoryTimeline } from '../domain/timeline'
+import { fraction } from './decimal'
+import { tailPowerCurve } from './legacy'
 import { aaRaw, dayMs, hourMs } from './rates'
 import type {
   ForecastHistory,
@@ -14,20 +17,21 @@ import type {
   RateEstimate,
 } from './types'
 
+/** Ordinary current-round forecasts always use the production policy and its defaults. */
+export function currentRoundRate(timeline: HistoryTimeline) {
+  return estimateRate(
+    {
+      observations: timeline.sourceObservations,
+      events: timeline.sourceEvents,
+    },
+    timeline.asOf,
+    { through: timeline.through },
+    timeline,
+  )
+}
+
 export { estimateRate }
 export * from './types'
-
-/** Keep the finite fitted rate at its round-trip decimal value when adding it to exact observed power. */
-function fraction(value: number) {
-  const [mantissa, e] = String(value).split('e')
-  const [integer, decimal = ''] = mantissa.split('.')
-  const exponent = Number(e ?? 0) - decimal.length
-  const digits = BigInt(integer + decimal)
-  return {
-    numerator: digits * 10n ** BigInt(Math.max(exponent, 0)),
-    denominator: 10n ** BigInt(Math.max(-exponent, 0)),
-  }
-}
 
 function powerAa(raw: bigint) {
   const decimals = (raw % aaRaw).toString().padStart(18, '0').replace(/0+$/, '')
@@ -70,6 +74,8 @@ function setRisk(result: ForecastResult, level: bigint, hours: number) {
     farLevel ||
     farTime ||
     result.stale ||
+    result.priorEvidence?.authorWeight === 1 ||
+    result.priorEvidence?.band.basis === 'reset_span_average' ||
     result.modelId === 'historical_same_context_v1'
       ? 'high'
       : beyond ||
@@ -84,12 +90,16 @@ export function projectForecast(
   estimate: RateEstimate,
   query: ForecastQuery,
 ): ForecastResult {
+  if (query.kind === 'hours' || query.kind === 'time')
+    estimate = estimate.timed ?? estimate
   const result: ForecastResult = {
     ...estimate,
     warnings: [...estimate.warnings],
     risk: 'unknown',
   }
-  if (estimate.status === 'invalid_input') return result
+  // A verified observation can answer an exact target even outside the fit range.
+  if (estimate.status === 'invalid_input' && !estimate.anchorUsable)
+    return result
   try {
     if (!['level', 'power', 'hours', 'time'].includes(query.kind))
       throw new Error('无法识别预测类型。')
@@ -131,34 +141,97 @@ export function projectForecast(
       return result
     }
     if (!estimate.anchorUsable) return result
-    if (!estimate.rateAaPerDay && (goal || elapsed > 0)) return result
+    if (
+      (goal || elapsed > 0) &&
+      (estimate.status === 'invalid_input' ||
+        estimate.rateAaPerDay === undefined)
+    )
+      return result
     const rate = fraction(estimate.rateAaPerDay ?? 0)
-    const gain = rate.numerator * aaRaw
-    const period = rate.denominator * BigInt(dayMs)
+    const gain = estimate.intervalRate
+      ? BigInt(estimate.intervalRate.gainRaw)
+      : rate.numerator * aaRaw
+    const period = estimate.intervalRate
+      ? BigInt(estimate.intervalRate.elapsedMs)
+      : rate.denominator * BigInt(dayMs)
+    const curved =
+      estimate.modelId === 'unimodal_tail_v1'
+        ? tailPowerCurve(estimate.rateAaPerDay!, estimate.slopeAaPerDaySquared!)
+        : undefined
     const goalRaw = goal && powerFromLevel(goal.level)
     if (goalRaw !== undefined) {
       // A requested power between cubes is attained at the next integer level.
       const delta = goalRaw - base
-      const work = delta * period
-      const milliseconds = (work + gain - 1n) / gain
-      elapsed = Number(milliseconds)
-      if (!validInstant(observedAt + elapsed) || !Number.isSafeInteger(elapsed))
-        throw new Error('按当前速率计算的到达时间超出可表示的日期范围。')
-      result.etaHours =
-        (Number(delta) / Number(aaRaw) / estimate.rateAaPerDay!) * 24
+      if (gain === 0n && !curved) {
+        result.reached = false
+        result.unreachable = true
+        result.maximumLevel = observedLevel.toString()
+        result.risk = 'high'
+        result.warnings.push(
+          '所用区间的实测神力增速为零，目标需等待新的增长记录。',
+        )
+        return result
+      }
+      if (
+        curved?.maximumGainRaw !== undefined &&
+        delta > curved.maximumGainRaw
+      ) {
+        result.reached = false
+        result.unreachable = true
+        result.maximumLevel = String(
+          integerCubeRoot(base + curved.maximumGainRaw),
+        )
+        result.risk = 'high'
+        result.warnings.push(
+          '减速尾段的增长上限取决于末端样本；新增观测后会重新估算。',
+        )
+        return result
+      }
+      if (curved && estimate.slopeAaPerDaySquared! < 0) {
+        // Find the first millisecond whose integrated, floored gain reaches the target.
+        let low = 0,
+          high = Math.min(Number.MAX_SAFE_INTEGER, 8.64e15 - observedAt)
+        if (curved.gainRaw(high) < delta)
+          throw new Error('按尾段速率计算的到达时间超出可表示的日期范围。')
+        while (high - low > 1) {
+          const mid = low + Math.floor((high - low) / 2)
+          if (curved.gainRaw(mid) >= delta) high = mid
+          else low = mid
+        }
+        elapsed = high
+        result.etaHours = elapsed / hourMs
+      } else {
+        const work = delta * period
+        const milliseconds = (work + gain - 1n) / gain
+        elapsed = Number(milliseconds)
+        if (
+          !validInstant(observedAt + elapsed) ||
+          !Number.isSafeInteger(elapsed)
+        )
+          throw new Error('按当前速率计算的到达时间超出可表示的日期范围。')
+        result.etaHours =
+          (Number(delta) / Number(aaRaw) / estimate.rateAaPerDay!) * 24
+      }
       result.reached = false
     }
     const at = observedAt + elapsed
     if (!validInstant(at)) throw new Error('预测超出可表示的日期范围。')
-    const raw = goalRaw ?? base + (gain * BigInt(elapsed)) / period
-    const floorLevel = integerCubeRoot(raw)
-    if (floorLevel > BigInt(Number.MAX_SAFE_INTEGER))
+    const raw =
+      goalRaw ??
+      base +
+        (curved ? curved.gainRaw(elapsed) : (gain * BigInt(elapsed)) / period)
+    const floorLevel = elapsed === 0 ? observedLevel : integerCubeRoot(raw)
+    const fitsNumber = floorLevel <= BigInt(Number.MAX_SAFE_INTEGER)
+    if (elapsed > 0 && !fitsNumber)
       throw new Error('外推等级超出模型能稳定分辨整数等级的数值范围。')
     result.estimatedAt = at
+    result.levelPowerRaw = String(powerFromLevel(floorLevel))
     result.estimatedPowerRaw = String(raw)
     result.estimatedPowerAa = powerAa(raw)
     result.estimatedLevel = String(floorLevel)
-    result.continuousLevel = Math.cbrt(Number(raw))
+    if (fitsNumber)
+      result.continuousLevel =
+        elapsed === 0 ? Number(observedLevel) : Math.cbrt(Number(raw))
     result.status = estimate.stale ? 'stale' : 'ok'
     if (!elapsed) result.risk = 'low'
     else setRisk(result, floorLevel, elapsed / hourMs)

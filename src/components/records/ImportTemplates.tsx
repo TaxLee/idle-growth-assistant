@@ -56,18 +56,6 @@ export function ImportTemplates({
         aria-labelledby="template-title"
       >
         <h2 id="template-title">文件格式模板</h2>
-        <p>
-          <strong>TXT</strong> 每个日期单独一行，格式为
-          YYYY.MM.DD。下方每行写时间和整数等级，用空格隔开。
-        </p>
-        <p>
-          <strong>CSV</strong> 首行填写 date,time,level，也可用
-          observedAt,level。备注列 note 可选，含逗号的备注用英文双引号包住。
-        </p>
-        <p>
-          两种文件都使用 UTF-8
-          编码。当地时间按导入时选择的历史时区读取，同一时刻的记录按文件顺序排列。
-        </p>
         <label>
           模板格式
           <select
@@ -82,6 +70,9 @@ export function ImportTemplates({
           </select>
         </label>
         <pre>{template}</pre>
+        {choice === 'csv' && (
+          <p>也可用 observedAt,level 表头。备注列 note 可选。</p>
+        )}
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={download}>
             下载模板

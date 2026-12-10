@@ -125,6 +125,7 @@ export function segmentCycles(
               id: row.id,
               level: '1',
               source: row.source,
+              firstKnownAt: row.firstKnownAt,
               time: row.time,
               sequence: row.sequence,
             }

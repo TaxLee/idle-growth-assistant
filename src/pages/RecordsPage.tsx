@@ -1,54 +1,139 @@
 import { ImportTemplates } from '../components/records/ImportTemplates'
-import { useEffect, useMemo, useState } from 'react'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+  useSearchParams,
+} from 'react-router'
 import { ScreenshotEntry } from '../components/records/ScreenshotEntry'
 import { HistorySummary } from '../components/records/HistorySummary'
 import { HistoryList } from '../components/records/HistoryList'
+import { RebirthLevelPrompt } from '../components/records/RebirthLevelPrompt'
 import { RecordEditor } from '../components/records/RecordEditor'
-import {
-  entryLabels,
-  type EditorRequest,
-  type EntryKind,
-} from '../components/records/recordForm'
+import type { EditorRequest } from '../components/records/recordForm'
 import { formatGamePower } from '../format/scenarioPower'
 import { powerFromLevel } from '../domain/power'
-import { liveQuery } from 'dexie'
-import { defaultTimeZone, type HistoryRecord } from '../domain/history'
+import { useHistorySnapshot } from '../app/useHistorySnapshot'
+import {
+  defaultTimeZone,
+  type HistoryRecord,
+  type Observation,
+} from '../domain/history'
 import { segmentCycles } from '../domain/cycles'
 import { previewImport } from '../import/records'
-import { commitImport, planImport, readHistory } from '../storage/history'
+import { commitImport, planImport } from '../storage/history'
 
 import { useWorkspace } from '../app/useWorkspace'
+import { playerDatabase, useSlot } from '../app/useSlot'
 import { clearFields, entryKeys } from '../storage/workspace'
 
+type LevelEdit = { kind: 'level'; existing: Observation; revision: number }
 type Preview = Awaited<ReturnType<typeof previewImport>>
-type History = Awaited<ReturnType<typeof readHistory>>
 
 export function RecordsPage() {
   const location = useLocation()
-  return <RecordsWorkspace key={location.search} />
+  const historyState = useHistorySnapshot()
+  const slot = useSlot()
+  const [params] = useSearchParams()
+  let editTarget: LevelEdit | undefined
+  if (params.has('edit')) {
+    const { snapshot, error, retry } = historyState
+    if (error)
+      return (
+        <p role="alert">
+          本地历史读取失败。<button onClick={retry}>重新读取</button>
+        </p>
+      )
+    if (!snapshot) return <p role="status">正在读取等级记录…</p>
+    const existing = snapshot.observations.find(
+      (row) => row.id === params.get('edit'),
+    )
+    if (!existing || params.get('slot') !== slot.id)
+      return (
+        <p role="alert">
+          当前档位找不到这条等级记录。 <Link to="/overview">返回概览</Link>
+        </p>
+      )
+    editTarget = { kind: 'level', existing, revision: snapshot.revision }
+  }
+  return (
+    <RecordsWorkspace
+      key={location.search}
+      historyState={historyState}
+      editTarget={editTarget}
+    />
+  )
 }
 
-function RecordsWorkspace() {
+function RecordsWorkspace({
+  historyState,
+  editTarget,
+}: {
+  historyState: ReturnType<typeof useHistorySnapshot>
+  editTarget?: LevelEdit
+}) {
+  const slot = useSlot()
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const location = useLocation()
+  const navigationType = useNavigationType()
   const { values, write } = useWorkspace()
   const [resume] = useState(() =>
-    params.has('add') && values['entry.route'] !== location.search
+    values['entry.kind'] !== 'level' ||
+    (!values['entry.id'] &&
+      params.has('add') &&
+      (navigationType === 'PUSH' || values['entry.route'] !== location.search))
       ? {}
       : values,
   )
-  const add = resume['entry.kind'] ?? params.get('add') ?? ''
-  const initialKind = Object.hasOwn(entryLabels, add)
-    ? (add as EntryKind)
-    : 'level'
+  const newLevel: EditorRequest = {
+    kind: 'level',
+    ...(params.get('add') === 'rebirth' && { prefillLevel: '1' }),
+  }
+  const [routeRequest] = useState<EditorRequest | null>(() => {
+    if ((!params.has('add') && !editTarget) || !resume['entry.id']) return null
+    if (navigationType !== 'PUSH' && resume['entry.route'] === location.search)
+      return null
+    if (
+      !newLevel.prefillLevel &&
+      resume['entry.existing'] === editTarget?.existing.id &&
+      !resume['entry.reset']
+    )
+      return null
+    return editTarget ?? newLevel
+  })
   const [editor, setEditor] = useState<{
     request: EditorRequest
     serial: number
     focus: boolean
-  }>({ request: { kind: initialKind }, serial: 0, focus: params.has('add') })
+  }>({
+    request: resume['entry.id'] ? { kind: 'level' } : (editTarget ?? newLevel),
+    serial: 0,
+    focus: params.has('add'),
+  })
   const [savedText, setSavedText] = useState('')
+  const [pendingBoundary, setPendingBoundary] = useState<HistoryRecord>()
+  const switchDialog = useRef<HTMLDialogElement>(null)
+  const pendingEditor = useRef<EditorRequest | null>(null)
+  useEffect(() => {
+    if (routeRequest && !switchDialog.current?.open) {
+      pendingEditor.current = routeRequest
+      switchDialog.current?.showModal()
+    }
+  }, [routeRequest])
+  function continueDraft() {
+    const returnToDraft = routeRequest && pendingEditor.current === routeRequest
+    pendingEditor.current = null
+    switchDialog.current?.close()
+    if (returnToDraft) {
+      const search = resume['entry.route'] ?? ''
+      if (search !== location.search)
+        void navigate({ pathname: '/records', search }, { replace: true })
+      else document.getElementById('entry-title')?.focus()
+    }
+  }
   function openEditor(request: EditorRequest) {
     write({
       ...clearFields(entryKeys),
@@ -58,9 +143,24 @@ function RecordsWorkspace() {
     setEditor((old) => ({ request, serial: old.serial + 1, focus: true }))
     setSavedText('')
   }
+  function returnToOverview(levelId?: string) {
+    void navigate('/overview', {
+      state: levelId ? { savedLevel: { id: levelId, slot: slot.id } } : null,
+      replace: true,
+    })
+  }
   function saved(row: HistoryRecord) {
+    if (
+      'level' in row &&
+      row.level === '1' &&
+      row.confirmedFinalLevel === undefined
+    ) {
+      setPendingBoundary(row)
+    } else finishSave(row)
+  }
+  function finishSave(row: HistoryRecord) {
     if (params.get('return') === 'overview') {
-      void navigate('/overview')
+      returnToOverview('level' in row ? row.id : undefined)
       return
     }
     setEditor((old) => ({
@@ -81,7 +181,7 @@ function RecordsWorkspace() {
           : '记录已保存。',
     )
   }
-  const [history, setHistory] = useState<History>()
+  const { snapshot: history, error: storageError, asOf } = historyState
   const loaded = !!history
   useEffect(() => {
     if (!loaded) return
@@ -105,34 +205,10 @@ function RecordsWorkspace() {
       document.getElementById(location.hash.slice(1))?.focus()
     }
   }, [loaded, location.hash])
-  const [asOf, setAsOf] = useState(Date.now)
-  const [storageError, setStorageError] = useState('')
   const grouping = useMemo(
     () => history && segmentCycles(history.observations, history.events),
     [history],
   )
-  useEffect(() => {
-    const refreshClock = () => setAsOf(Date.now())
-    const interval = window.setInterval(refreshClock, 60000)
-    window.addEventListener('focus', refreshClock)
-    const subscription = liveQuery(() => readHistory()).subscribe({
-      next: (value) => {
-        refreshClock()
-        setHistory(value)
-        setStorageError('')
-      },
-      error: () =>
-        setStorageError(
-          '无法读取本地历史。请检查浏览器是否允许站点存储，然后重新打开记录页。',
-        ),
-    })
-    return () => {
-      subscription.unsubscribe()
-      window.clearInterval(interval)
-      window.removeEventListener('focus', refreshClock)
-    }
-  }, [])
-
   const raw = values['import.raw'] ?? ''
   const fileName = values['import.fileName'] ?? ''
   const format = values['import.format'] === 'csv' ? 'csv' : 'txt'
@@ -180,7 +256,7 @@ function RecordsWorkspace() {
         conflict:
           problem instanceof Error
             ? problem.message
-            : '与本地历史冲突，请核对来源。',
+            : '与本地历史冲突，请核对同一时刻的记录。',
       }
     }
   }, [history, preview, matches])
@@ -240,11 +316,15 @@ function RecordsWorkspace() {
     setError('')
     setBusy(true)
     try {
-      const saved = await commitImport(preview, {
-        validRowsOnly: validOnly,
-        matches,
-        expectedRevision: history?.revision,
-      })
+      const saved = await commitImport(
+        preview,
+        {
+          validRowsOnly: validOnly,
+          matches,
+          expectedRevision: history?.revision,
+        },
+        playerDatabase(slot),
+      )
       setPreview(undefined)
       setNotice(`导入完成，新增 ${saved.addedObservations} 条等级记录。`)
     } catch (problem) {
@@ -270,23 +350,48 @@ function RecordsWorkspace() {
     const reset = history.observations.find(
       (r) => r.id === resume['entry.reset'],
     )
-    missingDraftRecord = !existing && !reset
+    const editable =
+      existing && ('level' in existing || existing.type === 'rebirth')
+        ? existing
+        : undefined
+    missingDraftRecord = !editable && !reset
     request = {
       ...request,
-      existing,
+      existing: editable,
       reset,
       revision: Number(resume['entry.revision']),
     }
   }
+  function requestEditor(next: EditorRequest) {
+    if (
+      !missingDraftRecord &&
+      next.kind === request.kind &&
+      next.existing?.id === request.existing?.id &&
+      next.reset?.id === request.reset?.id &&
+      next.prefillLevel === request.prefillLevel
+    ) {
+      document.getElementById('entry-title')?.focus()
+      return
+    }
+    if (values['entry.id']) {
+      pendingEditor.current = next
+      switchDialog.current?.showModal()
+    } else openEditor(next)
+  }
+  const quickLevel =
+    params.get('return') === 'overview' && request.kind === 'level'
+  const sections = (
+    <nav className="section-switcher" aria-label="记录页内导航">
+      <a href="#entry">快捷录入</a>
+      <a href="#import">导入历史</a>
+      <a href="#local-history">查阅历史</a>
+    </nav>
+  )
   return (
     <section className="history-page records-page">
       <div>
         <h1>记录</h1>
-        <nav className="section-switcher" aria-label="记录页内导航">
-          <a href="#entry">快捷录入</a>
-          <a href="#import">导入历史</a>
-          <a href="#local-history">查阅历史</a>
-        </nav>
+        {!quickLevel && sections}
       </div>
       {missingDraftRecord && (
         <p role="alert">
@@ -308,21 +413,66 @@ function RecordsWorkspace() {
         </p>
       )}
       <div className="record-entry">
+        {pendingBoundary && (
+          <RebirthLevelPrompt
+            boundaryId={pendingBoundary.id}
+            onDone={() => {
+              setPendingBoundary(undefined)
+              finishSave(pendingBoundary)
+            }}
+          />
+        )}
+        <dialog
+          ref={switchDialog}
+          className="history-panel screenshot-dialog"
+          aria-labelledby="switch-entry-title"
+          onCancel={(event) => {
+            event.preventDefault()
+            continueDraft()
+          }}
+        >
+          <h2 id="switch-entry-title">切换录入并放弃草稿？</h2>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className="secondary" onClick={continueDraft}>
+              继续填写
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const next = pendingEditor.current
+                pendingEditor.current = null
+                switchDialog.current?.close()
+                if (next) openEditor(next)
+              }}
+            >
+              放弃草稿并切换
+            </button>
+          </div>
+        </dialog>
         {history && !storageError && !missingDraftRecord && (
           <RecordEditor
             key={editor.serial}
             history={history}
+            quickLevel={quickLevel}
             routeSearch={location.search}
-            resumeDraft={
-              editor.serial === 0 &&
-              (!params.has('add') || values['entry.route'] === location.search)
-            }
+            resumeDraft={editor.serial === 0}
             request={request}
             focus={editor.focus}
-            onOpen={openEditor}
+            onCancelEdit={
+              editTarget && request.existing?.id === editTarget.existing.id
+                ? () => {
+                    if (values['entry.existing'] === editTarget.existing.id)
+                      write(clearFields(entryKeys))
+                    returnToOverview(editTarget.existing.id)
+                  }
+                : undefined
+            }
+            onOpen={requestEditor}
+            onDiscardAndOpen={openEditor}
             onSaved={saved}
           />
         )}
+        {quickLevel && sections}
         {history && !storageError && (
           <ScreenshotEntry
             zone={history.settings.timeZone}
@@ -372,7 +522,7 @@ function RecordsWorkspace() {
             }}
           />
         </label>
-        {fileName && <p className="text-sm break-all">来源文件 · {fileName}</p>}
+        {fileName && <p className="text-sm break-all">{fileName}</p>}
         <div className="grid gap-x-3 sm:grid-cols-2">
           <label>
             格式
@@ -398,11 +548,6 @@ function RecordsWorkspace() {
             />
           </label>
         </div>
-        {format === 'csv' && (
-          <p className="text-sm">
-            表头可用 observedAt,level,note 或 date,time,level,note。
-          </p>
-        )}
         <button
           type="button"
           disabled={!raw.trim()}
@@ -471,12 +616,11 @@ function RecordsWorkspace() {
               {preview.cycles.suggestions.length > 0 &&
                 `另有 ${preview.cycles.suggestions.length} 次等级下降，请核对。`}
             </p>
-            <p>
-              {errors} 条错误 · {preview.issues.length - errors} 条提示
-            </p>
             {preview.issues.length > 0 && (
               <details>
-                <summary>查看行号和原因</summary>
+                <summary>
+                  {errors} 条错误 · {preview.issues.length - errors} 条提示
+                </summary>
                 <ul className="max-h-56 overflow-y-auto">
                   {preview.issues.map((issue, i) => (
                     <li key={i}>
@@ -534,32 +678,24 @@ function RecordsWorkspace() {
           本地历史
         </h2>
         {storageError ? (
-          <p role="alert">{storageError}</p>
+          <p role="alert">
+            无法读取本地历史。请检查浏览器是否允许站点存储，然后重新打开记录页。
+          </p>
         ) : history && grouping ? (
           <>
             <HistorySummary
               asOf={asOf}
               history={history}
               grouping={grouping}
-              onOpen={openEditor}
+              onOpen={requestEditor}
             />
-            <details className="mt-3">
-              <summary>补记历史事件</summary>
-              <div className="flex flex-wrap gap-2">
-                {(
-                  ['rebirth', 'realm', 'talent', 'upgrade', 'version'] as const
-                ).map((kind) => (
-                  <button
-                    type="button"
-                    key={kind}
-                    className="secondary"
-                    onClick={() => openEditor({ kind })}
-                  >
-                    {entryLabels[kind]}
-                  </button>
-                ))}
-              </div>
-            </details>
+            <button
+              type="button"
+              className="secondary mt-3"
+              onClick={() => requestEditor({ kind: 'level' })}
+            >
+              补记等级
+            </button>
           </>
         ) : (
           <p>正在读取…</p>
@@ -569,7 +705,7 @@ function RecordsWorkspace() {
         <HistoryList
           history={history}
           grouping={grouping}
-          onOpen={openEditor}
+          onOpen={requestEditor}
         />
       )}
       <Link className="inline-block py-2 text-sky-300 underline" to="/settings">

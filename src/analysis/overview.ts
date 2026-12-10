@@ -1,7 +1,7 @@
 import { canCompare, segmentCycles } from '../domain/cycles'
 import type { EnvironmentSegment } from '../domain/cycles'
 import { historyAt } from '../domain/timeline'
-import { compareTimed } from '../domain/history'
+import { compareTimed, versionAt } from '../domain/history'
 import type { Observation, HistoryEvent } from '../domain/history'
 import { powerFromLevel, powerUnits } from '../domain/power'
 
@@ -29,8 +29,8 @@ export function observedDailyRate(
 }
 
 export function summarizeHistory(
-  observations: Observation[],
-  events: HistoryEvent[],
+  observations: readonly Observation[],
+  events: readonly HistoryEvent[],
   asOf: number,
   staleHours = 72,
   prepared?: ReturnType<typeof historyAt>,
@@ -49,6 +49,9 @@ export function summarizeHistory(
     (JSON.stringify(context.eventIds) !== JSON.stringify(recent.eventIds) ||
       JSON.stringify(context.ambiguousEventIds) !==
         JSON.stringify(recent.ambiguousEventIds))
+  const visibleVersions = <T extends Observation | HistoryEvent>(
+    rows: readonly T[],
+  ) => rows.flatMap((row) => versionAt(row, asOf) ?? [])
   const settlements = known
     .filter((e) => e.type === 'rebirth')
     .flatMap((e) =>
@@ -72,8 +75,8 @@ export function summarizeHistory(
     suggestions,
     count: levels.length,
     futureCount: segmentCycles(
-      observations.filter((o) => o.time.timestamp > asOf),
-      events.filter(
+      visibleVersions(observations).filter((o) => o.time.timestamp > asOf),
+      visibleVersions(events).filter(
         (e) => e.time.precision !== 'date' && e.time.timestamp > asOf,
       ),
     ).observations.length,

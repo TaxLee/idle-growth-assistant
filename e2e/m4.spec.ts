@@ -1,3 +1,4 @@
+import { fillWorkbook } from './workbook.js'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,7 +12,9 @@ const cutoff = new Date('2026-12-08T10:02:00+08:00')
 
 async function prepareOffline(page: Page) {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: '概览' })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: '神力属性计算器' }),
+  ).toBeVisible()
   await expect
     .poll(() => page.evaluate(() => !!navigator.serviceWorker.controller))
     .toBe(true)
@@ -110,15 +113,16 @@ test('E2E-07 断网冷启动、完整历史导入、预测、录入与空库恢�
     await page.getByLabel('预测目标等级').fill('14000000')
     const result = page.getByRole('region', { name: '历史预测结果' })
     await expect(result).toContainText('约 37.8 小时')
-    await expect(result).toContainText('5 条等级记录')
-    await page.getByRole('link', { name: '收益计算器' }).click()
+    await expect(result).toContainText('预计到达时间 2026-12-09 23 时左右')
+    await page.getByRole('link', { name: '计算器', exact: true }).click()
+    await fillWorkbook(page)
     await expect(page.getByText('13.573 天', { exact: true })).toBeVisible()
     await page.getByLabel('每分钟经验收益').fill('114.86')
     await expect(page.getByText('6.786 天', { exact: true })).toBeVisible()
     await openOffline(page, '/guides')
     await page.getByLabel('搜索攻略').fill('AA')
     await page.getByText('等级与理论神力', { exact: true }).click()
-    await expect(page.getByText(/神力换算规则/)).toBeVisible()
+    await expect(page.getByText(/1,000,000 级对应 1 AA 理论神力/)).toBeVisible()
 
     await openOffline(page, '/overview')
     await page.getByRole('link', { name: '记录等级', exact: true }).click()

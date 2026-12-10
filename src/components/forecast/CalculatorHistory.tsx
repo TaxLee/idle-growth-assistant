@@ -1,116 +1,132 @@
+import { RebirthLevelPrompt } from '../records/RebirthLevelPrompt'
+import { useWorkspace } from '../../app/useWorkspace'
+import { parseObservationOcrDraft } from '../../storage/observationOcrDraft'
 import { Link, useSearchParams } from 'react-router'
 import { useMemo, useState } from 'react'
 import { useHistorySnapshot } from '../../app/useHistorySnapshot'
-import {
-  currentKeys,
-  type WorkspaceData,
-  type WorkspaceKey,
-} from '../../storage/workspace'
-import {
-  attributeNames,
-  type WorkbookScenario,
-} from '../../domain/workbookScenario'
+import { playerDatabase, useSlot } from '../../app/useSlot'
+import { readAttributeOcrEvidence } from '../../storage/attributeOcrDraft'
+import type { WorkspaceData } from '../../storage/workspace'
+import type { WorkbookScenario } from '../../domain/workbookScenario'
 import { segmentCycles } from '../../domain/cycles'
 import {
   measurementMismatch,
-  workbookZone,
+  workbookInstant,
 } from '../../domain/calculatorMeasurement'
-import { parseInstant } from '../../domain/historyTime'
-import { nextCycleForecast } from '../../forecast/nextCycle'
-import { formatGamePower } from '../../format/scenarioPower'
-import { saveCalculatorObservation } from '../../storage/calculator'
+import {
+  CalculatorDeclineError,
+  measurementKey,
+  commitCalculatorObservation,
+} from '../../storage/calculator'
 
 export function CalculatorHistory({
   input,
   values,
+  readingScreenshot,
 }: {
   input: WorkbookScenario
   values: WorkspaceData
+  readingScreenshot: boolean
 }) {
-  const { snapshot, asOf, error, retry } = useHistorySnapshot()
+  const { snapshot, error, retry } = useHistorySnapshot()
+  const slot = useSlot()
   const [query, setQuery] = useSearchParams()
   const requestedId = query.get('review')
   const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState('')
-  const [problem, setProblem] = useState('')
-  const [confirmed, setConfirmed] = useState('')
-  const fields: [WorkspaceKey, string, string][] = [
-    ['level', '观测等级', input.level],
-    ['rebirthAt', '转生时间（北京时间）', input.rebirthAt],
-    ['observedAt', '观测时间（北京时间）', input.observedAt],
-    ['experiencePerMinute', '每分钟经验收益', input.experiencePerMinute],
-    ['experienceUnit', '经验单位', input.experienceUnit],
-    ...currentKeys.map((key, i): [WorkspaceKey, string, string] => [
-      key,
-      attributeNames[i] + '原值',
-      input.current[i],
-    ]),
-  ]
-  const missing = fields.filter(([key]) => values[key] === undefined)
-  const identity = JSON.stringify([
-    fields,
-    missing.map(([key]) => key),
-    snapshot?.revision,
-  ])
-  const [checkedExamples, setCheckedExamples] = useState('')
-  const needsReview = missing.length > 0 && checkedExamples !== identity
-  const attributes = input.current
-  const forecast = useMemo(
-    () => snapshot && nextCycleForecast(snapshot, attributes, asOf),
-    [asOf, attributes, snapshot],
-  )
+  const [boundaryId, setBoundaryId] = useState<string>()
+  const { write } = useWorkspace()
+  const [feedback, setFeedback] = useState<{
+    key: string
+    text: string
+    error?: boolean
+  }>()
+  const [decline, setDecline] = useState<CalculatorDeclineError>()
+  const attributeOcr = readAttributeOcrEvidence(values)
+  const measurement = /^0*1$/.test(input.level.trim())
+    ? { ...input, rebirthAt: input.observedAt }
+    : input
+  const key = measurementKey(measurement, attributeOcr)
+  const confirming =
+    decline?.measurement === key && decline.revision === snapshot?.revision
+
   const correction = useMemo(() => {
-    if (!snapshot) return
-    let at: number
+    if (!requestedId || !snapshot) return
+    const row = snapshot.observations.find((o) => o.id === requestedId)
+    if (!row?.calculator || row.level !== input.level) return
     try {
-      at = parseInstant(input.observedAt, workbookZone).timestamp
+      if (row.time.timestamp !== workbookInstant(input.observedAt).timestamp)
+        return
     } catch {
       return
     }
-    const row = snapshot.observations.find(
-      (o) => o.time.timestamp === at && o.level === input.level && o.calculator,
-    )
-    if (!row?.calculator) return
     const round = segmentCycles(
       snapshot.observations,
       snapshot.events,
-    ).cycles.find((c) => c.observations.some((o) => o.id === row.id))
+    ).cycles.find((c) => c.observations.some((o) => o.id === requestedId))
     const reason = measurementMismatch(row, round?.startTime)
     if (reason) return { row, reason }
-  }, [snapshot, input.level, input.observedAt])
+  }, [snapshot, requestedId, input.level, input.observedAt])
   const changedTarget =
     !!requestedId &&
     !!snapshot &&
-    (correction?.row.id !== requestedId ||
-      query.get('revision') !== String(snapshot.revision))
-  async function save() {
-    if (!snapshot || changedTarget) return
+    (!correction || query.get('revision') !== String(snapshot.revision))
+  const disabled =
+    busy ||
+    readingScreenshot ||
+    !slot.database ||
+    !snapshot ||
+    error ||
+    changedTarget ||
+    !input.level.trim() ||
+    !input.observedAt
+
+  async function save(confirmed = false) {
+    if (disabled || !snapshot || (confirmed && !confirming)) return
     setBusy(true)
-    setNotice('')
-    setProblem('')
+    setFeedback(undefined)
     try {
-      const added = await saveCalculatorObservation(
-        input,
+      const receipt = await commitCalculatorObservation(
+        measurement,
         Date.now(),
-        undefined,
-        { revision: snapshot.revision, recordId: correction?.row.id },
+        playerDatabase(slot),
+        {
+          revision: snapshot.revision,
+          recordId: requestedId ?? undefined,
+          attributeOcr,
+          screenshot: parseObservationOcrDraft(values['ocr.observation']),
+          declineMeasurement: confirmed ? decline!.measurement : undefined,
+        },
       )
-      setNotice(
-        added
-          ? '实测等级与转生时间已保存，可在记录页查看。'
-          : '这次实测已经保存。',
-      )
-      setConfirmed('')
+      if (input.rebirthAt !== measurement.rebirthAt)
+        write({ rebirthAt: measurement.rebirthAt })
+      setBoundaryId(receipt.boundaryId)
+      setFeedback({
+        key,
+        text: receipt.changed ? '本次实测已保存。' : '这次实测已经保存。',
+      })
+      setDecline(undefined)
       if (requestedId) setQuery({}, { replace: true })
     } catch (err) {
-      setProblem(err instanceof Error ? err.message : '保存失败，请重试。')
+      if (err instanceof CalculatorDeclineError) setDecline(err)
+      else
+        setFeedback({
+          key,
+          text: err instanceof Error ? err.message : '保存失败，请重试。',
+          error: true,
+        })
     } finally {
       setBusy(false)
     }
   }
+
   return (
-    <section className="history-panel mt-4" aria-labelledby="cycle-estimate">
-      <h2 id="cycle-estimate">下一轮成长预测</h2>
+    <div className="mt-3">
+      {boundaryId && (
+        <RebirthLevelPrompt
+          boundaryId={boundaryId}
+          onDone={() => setBoundaryId(undefined)}
+        />
+      )}
       {changedTarget && (
         <p role="alert">
           原实测或核对输入已改变，请从记录页重新选择。{' '}
@@ -119,104 +135,41 @@ export function CalculatorHistory({
       )}
       {correction && !changedTarget && (
         <p>
-          将修订原实测 · {correction.reason}。原快照：
+          将修订原实测 · {correction.reason}。原快照为{' '}
           {correction.row.calculator!.level} 级，
-          {correction.row.calculator!.observedAt}，转生{' '}
-          {correction.row.calculator!.rebirthAt}。原值{' '}
-          {correction.row.calculator!.current.join(' / ')}，经验{' '}
-          {correction.row.calculator!.experiencePerMinute}{' '}
-          {correction.row.calculator!.experienceUnit}/分钟。
+          {correction.row.calculator!.observedAt}。
         </p>
       )}
-      <h3>即将写入历史的实测</h3>
-      <dl className="scenario-results">
-        {fields.map(([key, label, value]) => (
-          <div className="contents" key={key}>
-            <dt>{label}</dt>
-            <dd>
-              {value || '未填写'}
-              {values[key] === undefined && '（示例值）'}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      {missing.length > 0 && (
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={checkedExamples === identity}
-            disabled={busy}
-            onChange={(e) => {
-              setCheckedExamples(e.target.checked ? identity : '')
-              setConfirmed('')
-            }}
-          />
-          我已逐项核对，以上 {missing.length} 个示例值与我的实际记录相同
-        </label>
+      {error && (
+        <p role="alert">
+          历史读取失败。
+          <button type="button" onClick={retry}>
+            重新读取
+          </button>
+        </p>
       )}
-      <label className="check">
-        <input
-          type="checkbox"
-          disabled={changedTarget || needsReview || busy || !snapshot || error}
-          checked={confirmed === identity}
-          onChange={(e) => {
-            setConfirmed(e.target.checked ? identity : '')
-            setNotice('')
-            setProblem('')
-          }}
-        />
-        将本次实测保存用于等级和神力预测
-      </label>
-      <p className="text-sm">保存后，转生时间会成为该轮的起点。</p>
+      {confirming && <p role="alert">{decline.message}</p>}
       <button
         type="button"
-        disabled={
-          changedTarget ||
-          busy ||
-          needsReview ||
-          !snapshot ||
-          error ||
-          confirmed !== identity
-        }
-        onClick={() => void save()}
+        className="min-h-11 rounded-lg bg-sky-300 px-4 py-2 font-semibold text-slate-950 disabled:opacity-50"
+        disabled={disabled}
+        onClick={() => void save(confirming)}
       >
-        保存本次实测
+        {confirming ? '确认等级下降并保存' : '保存本次记录'}
       </button>
-      {notice && <p role="status">{notice}</p>}
-      {problem && <p role="alert">{problem}</p>}
-      <p className="mt-4 text-sm">
-        按上方五项属性原值和已记录的环境比较。每个时段需要至少两轮覆盖，每轮至少两条转生后的计算器实测。按转生后相同时长，在相邻记录间估算神力，取各轮中位数换算等级。
-      </p>
-      {error ? (
-        <p role="alert">
-          历史读取失败。<button onClick={retry}>重新读取</button>
-        </p>
-      ) : !forecast ? (
-        <p>正在读取历史…</p>
-      ) : (
-        <table className="mt-3 w-full text-left text-sm">
-          <thead>
-            <tr>
-              <th>转生后</th>
-              <th>预计等级</th>
-              <th>理论神力</th>
-              <th>参考轮数</th>
-            </tr>
-          </thead>
-          <tbody>
-            {forecast.map((row) => (
-              <tr key={row.label}>
-                <th>{row.label}</th>
-                <td>{row.level?.toLocaleString('zh-CN') ?? '样本不足'}</td>
-                <td>
-                  {row.power === undefined ? '—' : formatGamePower(row.power)}
-                </td>
-                <td>{row.count}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {confirming && (
+        <button
+          className="calc-secondary ml-2"
+          type="button"
+          disabled={busy}
+          onClick={() => setDecline(undefined)}
+        >
+          返回修改
+        </button>
       )}
-    </section>
+      {feedback?.key === key && (
+        <p role={feedback.error ? 'alert' : 'status'}>{feedback.text}</p>
+      )}
+    </div>
   )
 }

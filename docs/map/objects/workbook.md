@@ -16,10 +16,10 @@ revision: 'main @ a193c38 + 当前工作树'
 
 ## 读写与关联
 
-收益计算器从本机读取情景，首次采用表格样例。修改输入触发[收益表复算](../processes/workbook.md)。计算复用[理论神力](power.md)，输入保存到 IndexedDB，返回值即时计算。[页面入口](../../../src/pages/CalculatorPage.tsx#L116)
+计算器读取本档输入，新档留空；点「试算示例」单独打开工作簿算例。修改输入触发[收益表复算](../processes/workbook.md)。计算复用[理论神力](power.md)，输入保存到 IndexedDB，返回值即时计算。[页面入口](../../../src/pages/CalculatorPage.tsx#L116)
 
 ## 变更影响
 
 改经验倍率、表格公式或样例时，对照工作簿存档、精确达标等级与条件 ETA。JSON 备份包含情景字段，实际结算取自历史记录。[原始工作簿](../../../fixtures/真·无限收益计算器.xlsx) · [领域算例](../../../src/domain/workbookScenario.test.ts#L11) · [页面回归](../../../e2e/calculator.spec.ts#L3)
 
-玩家确认实测后，系统复用对应的轮次与观测。跨轮对照按相同属性及已知环境筛选覆盖时段。[事务保存](../../../src/storage/calculator.ts) · [下一轮估算](../../../src/forecast/nextCycle.ts)
+点「保存本次记录」复用对应的轮次与观测。旧版的下一轮估算仅保留数值回归。[事务保存](../../../src/storage/calculator.ts) · [下一轮估算](../../../src/forecast/nextCycle.ts)

@@ -4,6 +4,25 @@ const cachePrefix = 'idle-growth-assistant:shell:'
 const cacheName = cachePrefix + '__REVISION__'
 const entries = __PRECACHE_ENTRIES__ // eslint-disable-line no-undef
 const assets = new Set(entries.map(([path]) => path))
+const ocrPrefix = 'idle-growth-assistant:ocr:'
+const ocrCache = ocrPrefix + '__OCR_REVISION__'
+const isOcr = (path) => path.startsWith('/assets/ocr/')
+const ocrEntries = entries.filter(([path]) => isOcr(path))
+const checkedRequest = ([path, integrity]) =>
+  new Request(path, { integrity, cache: 'reload', redirect: 'error' })
+let ocrDownload
+
+async function serveOcr(path) {
+  const cache = await caches.open(ocrCache)
+  const hit = await cache.match(path)
+  if (hit) return hit
+  // The worker, engine and language data must be usable together after going offline.
+  ocrDownload ??= cache.addAll(ocrEntries.map(checkedRequest)).finally(() => {
+    ocrDownload = undefined
+  })
+  await ocrDownload
+  return cache.match(path)
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -12,14 +31,7 @@ self.addEventListener('install', (event) => {
       try {
         // addAll commits the batch atomically. Integrity also rejects a 200 SPA fallback.
         await cache.addAll(
-          entries.map(
-            ([path, integrity]) =>
-              new Request(path, {
-                integrity,
-                cache: 'reload',
-                redirect: 'error',
-              }),
-          ),
+          entries.filter(([path]) => !isOcr(path)).map(checkedRequest),
         )
       } catch (error) {
         await caches.delete(cacheName)
@@ -36,7 +48,11 @@ self.addEventListener('activate', (event) => {
       const keys = await caches.keys()
       await Promise.all(
         keys
-          .filter((key) => key.startsWith(cachePrefix) && key !== cacheName)
+          .filter(
+            (key) =>
+              (key.startsWith(cachePrefix) && key !== cacheName) ||
+              (key.startsWith(ocrPrefix) && key !== ocrCache),
+          )
           .map((key) => caches.delete(key)),
       )
       await self.clients.claim()
@@ -53,6 +69,10 @@ self.addEventListener('fetch', (event) => {
       ? '/index.html'
       : url.pathname
   if (!assets.has(path)) return
+  if (isOcr(path)) {
+    event.respondWith(serveOcr(path))
+    return
+  }
   event.respondWith(
     caches
       .open(cacheName)

@@ -5,6 +5,16 @@ import { readFileSync } from 'node:fs'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
 
+// Embed the launcher's release in the UI so cached pages identify their own build.
+const launcher = readFileSync(
+  new URL('./Start.command', import.meta.url),
+  'utf8',
+)
+const releaseVersion = /^launcher_version='(\d{4}-\d{2}-\d{2}\.\d+)'$/m.exec(
+  launcher,
+)?.[1]
+if (!releaseVersion) throw new Error('无法识别 Start.command 中的发布版本。')
+
 function offlineShell(): Plugin {
   const digest = (data: string | Uint8Array) =>
     createHash('sha256').update(data).digest('base64')
@@ -41,10 +51,12 @@ function offlineShell(): Plugin {
           new URL('./pwa/worker.js', import.meta.url),
           'utf8',
         )
-        const source = template.replace(
-          '__PRECACHE_ENTRIES__',
-          JSON.stringify(entries),
+        const ocrEntries = entries.filter(([path]) =>
+          path.startsWith('/assets/ocr/'),
         )
+        const source = template
+          .replace('__PRECACHE_ENTRIES__', JSON.stringify(entries))
+          .replace('__OCR_REVISION__', digest(JSON.stringify(ocrEntries)))
         this.emitFile({
           type: 'asset',
           fileName: 'sw.js',
@@ -56,16 +68,27 @@ function offlineShell(): Plugin {
 }
 
 export default defineConfig({
+  define: {
+    'import.meta.env.VITE_RELEASE_VERSION': JSON.stringify(releaseVersion),
+  },
   plugins: [react(), tailwindcss(), offlineShell()],
   // Treat compressed model bytes as an asset. A .gz URL can be decoded by
   // static servers before the service worker checks its content digest.
   build: {
+    license: { fileName: 'THIRD-PARTY-LICENSES.md' },
     rolldownOptions: {
+      input: { app: 'index.html', tutorial: 'tutorial.html' },
       output: {
         assetFileNames: (asset) =>
           asset.names.some((name) => name.endsWith('.traineddata.gz'))
-            ? 'assets/ocr-[hash]/chi_sim.traineddata'
-            : 'assets/[name]-[hash][extname]',
+            ? 'assets/ocr/[hash]/chi_sim.traineddata'
+            : asset.names.some((name) =>
+                  ['worker.min.js', 'tesseract-core-lstm.wasm.js'].includes(
+                    name,
+                  ),
+                )
+              ? 'assets/ocr/[name]-[hash][extname]'
+              : 'assets/[name]-[hash][extname]',
       },
     },
   },

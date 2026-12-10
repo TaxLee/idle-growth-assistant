@@ -1,0 +1,473 @@
+{
+  "source": "fixtures/无限升级-档位1-历史备份.json",
+  "sourceSha256": "f8bb96a692d31978f6b34bb951a656744bc3b4118a73bd79d21c63629ed880b4",
+  "observations": 342,
+  "deleted": 1,
+  "events": 2,
+  "cycleOrigins": 343,
+  "cycles": 18,
+  "completedCycles": 17,
+  "asKnown24h": {
+    "candidates": 343,
+    "scored": 0,
+    "coverage": 0,
+    "reasons": {
+      "unreplayable_origin": 343
+    },
+    "maeLevel": null,
+    "maePowerAa": null,
+    "maeEtaHours": null
+  },
+  "retrospective": {
+    "firstHeldOutOriginAt": "2026-11-12T07:57:00.000Z",
+    "heldOutCycles": 4,
+    "heldOutOrigins": 64,
+    "frozenTrainingBands": [
+      {
+        "minLevel": 1,
+        "maxLevel": 1,
+        "cycles": 13,
+        "intervals": 13,
+        "rateAaPerDay": 11.383826113284567
+      },
+      {
+        "basis": "reset_span_average",
+        "minLevel": 2,
+        "maxLevel": 633554,
+        "cycles": 12,
+        "intervals": 12,
+        "rateAaPerDay": 18.720714494087442
+      },
+      {
+        "minLevel": 633555,
+        "maxLevel": 999999,
+        "cycles": 4,
+        "intervals": 5,
+        "rateAaPerDay": 5.452864378561137
+      },
+      {
+        "minLevel": 1000000,
+        "maxLevel": 1999999,
+        "cycles": 6,
+        "intervals": 26,
+        "rateAaPerDay": 8.113975519527894
+      },
+      {
+        "minLevel": 2000000,
+        "maxLevel": 3999999,
+        "cycles": 10,
+        "intervals": 108,
+        "rateAaPerDay": 16.314101848018773
+      },
+      {
+        "minLevel": 4000000,
+        "maxLevel": 7999999,
+        "cycles": 13,
+        "intervals": 102,
+        "rateAaPerDay": 38.615178745471916
+      },
+      {
+        "minLevel": 8000000,
+        "maxLevel": 8804865,
+        "cycles": 3,
+        "intervals": 7,
+        "rateAaPerDay": 114.3431530138131
+      }
+    ],
+    "frozenTrainingRealmBands": {
+      "遗忘 IV": [
+        {
+          "minLevel": 1,
+          "maxLevel": 1,
+          "cycles": 4,
+          "intervals": 4,
+          "rateAaPerDay": 97.13944508424551
+        },
+        {
+          "basis": "reset_span_average",
+          "minLevel": 2,
+          "maxLevel": 633554,
+          "cycles": 4,
+          "intervals": 4,
+          "rateAaPerDay": 97.13944508424551
+        },
+        {
+          "minLevel": 4018397,
+          "maxLevel": 7999999,
+          "cycles": 5,
+          "intervals": 46,
+          "rateAaPerDay": 113.16788059832615
+        },
+        {
+          "minLevel": 8000000,
+          "maxLevel": 8804865,
+          "cycles": 3,
+          "intervals": 7,
+          "rateAaPerDay": 114.3431530138131
+        }
+      ]
+    },
+    "horizons": {
+      "12": {
+        "prior_and_local": {
+          "all": {
+            "candidates": 64,
+            "scored": 45,
+            "coverage": 0.703125,
+            "reasons": {
+              "interpolated": 45,
+              "wide_bracket": 9,
+              "conditions_changed": 9,
+              "no_followup": 1
+            },
+            "maeLevel": 90498.99999999999,
+            "maePowerAa": 8.833708636137663,
+            "maeEtaHours": null
+          },
+          "paired": {
+            "candidates": 42,
+            "scored": 42,
+            "coverage": 1,
+            "reasons": {
+              "interpolated": 42
+            },
+            "maeLevel": 22833.95238095238,
+            "maePowerAa": 5.3018321109150515,
+            "maeEtaHours": null
+          }
+        },
+        "local_only": {
+          "all": {
+            "candidates": 64,
+            "scored": 42,
+            "coverage": 0.65625,
+            "reasons": {
+              "no_prediction": 3,
+              "interpolated": 42,
+              "wide_bracket": 9,
+              "conditions_changed": 9,
+              "no_followup": 1
+            },
+            "maeLevel": 22833.95238095238,
+            "maePowerAa": 5.3018321109150515,
+            "maeEtaHours": null
+          },
+          "paired": {
+            "candidates": 42,
+            "scored": 42,
+            "coverage": 1,
+            "reasons": {
+              "interpolated": 42
+            },
+            "maeLevel": 22833.95238095238,
+            "maePowerAa": 5.3018321109150515,
+            "maeEtaHours": null
+          }
+        },
+        "prior_one_anchor": {
+          "all": {
+            "candidates": 64,
+            "scored": 22,
+            "coverage": 0.34375,
+            "reasons": {
+              "interpolated": 22,
+              "no_prediction": 23,
+              "wide_bracket": 9,
+              "conditions_changed": 9,
+              "no_followup": 1
+            },
+            "maeLevel": 428875.00000000006,
+            "maePowerAa": 57.8707069409964,
+            "maeEtaHours": null
+          }
+        },
+        "local_one_anchor": {
+          "all": {
+            "candidates": 64,
+            "scored": 0,
+            "coverage": 0,
+            "reasons": {
+              "no_prediction": 45,
+              "wide_bracket": 9,
+              "conditions_changed": 9,
+              "no_followup": 1
+            },
+            "maeLevel": null,
+            "maePowerAa": null,
+            "maeEtaHours": null
+          }
+        }
+      },
+      "24": {
+        "prior_and_local": {
+          "all": {
+            "candidates": 64,
+            "scored": 36,
+            "coverage": 0.5625,
+            "reasons": {
+              "interpolated": 36,
+              "wide_bracket": 15,
+              "conditions_changed": 12,
+              "no_followup": 1
+            },
+            "maeLevel": 162578.4722222222,
+            "maePowerAa": 22.199435992687444,
+            "maeEtaHours": null
+          },
+          "paired": {
+            "candidates": 33,
+            "scored": 33,
+            "coverage": 1,
+            "reasons": {
+              "interpolated": 33
+            },
+            "maeLevel": 52379.48484848485,
+            "maePowerAa": 12.927319004567755,
+            "maeEtaHours": null
+          }
+        },
+        "local_only": {
+          "all": {
+            "candidates": 64,
+            "scored": 33,
+            "coverage": 0.515625,
+            "reasons": {
+              "no_prediction": 3,
+              "interpolated": 33,
+              "wide_bracket": 15,
+              "conditions_changed": 12,
+              "no_followup": 1
+            },
+            "maeLevel": 52379.48484848485,
+            "maePowerAa": 12.927319004567755,
+            "maeEtaHours": null
+          },
+          "paired": {
+            "candidates": 33,
+            "scored": 33,
+            "coverage": 1,
+            "reasons": {
+              "interpolated": 33
+            },
+            "maeLevel": 52379.48484848485,
+            "maePowerAa": 12.927319004567755,
+            "maeEtaHours": null
+          }
+        },
+        "prior_one_anchor": {
+          "all": {
+            "candidates": 64,
+            "scored": 21,
+            "coverage": 0.328125,
+            "reasons": {
+              "interpolated": 21,
+              "no_prediction": 15,
+              "wide_bracket": 15,
+              "conditions_changed": 12,
+              "no_followup": 1
+            },
+            "maeLevel": 697482.857142857,
+            "maePowerAa": 115.79024765570531,
+            "maeEtaHours": null
+          }
+        },
+        "local_one_anchor": {
+          "all": {
+            "candidates": 64,
+            "scored": 0,
+            "coverage": 0,
+            "reasons": {
+              "no_prediction": 36,
+              "wide_bracket": 15,
+              "conditions_changed": 12,
+              "no_followup": 1
+            },
+            "maeLevel": null,
+            "maePowerAa": null,
+            "maeEtaHours": null
+          }
+        }
+      },
+      "48": {
+        "prior_and_local": {
+          "all": {
+            "candidates": 64,
+            "scored": 33,
+            "coverage": 0.515625,
+            "reasons": {
+              "interpolated": 33,
+              "wide_bracket": 13,
+              "conditions_changed": 16,
+              "no_followup": 2
+            },
+            "maeLevel": 253104.21212121216,
+            "maePowerAa": 49.006587737943406,
+            "maeEtaHours": null
+          },
+          "paired": {
+            "candidates": 30,
+            "scored": 30,
+            "coverage": 1,
+            "reasons": {
+              "interpolated": 30
+            },
+            "maeLevel": 88005.03333333333,
+            "maePowerAa": 25.921794639400364,
+            "maeEtaHours": null
+          }
+        },
+        "local_only": {
+          "all": {
+            "candidates": 64,
+            "scored": 30,
+            "coverage": 0.46875,
+            "reasons": {
+              "no_prediction": 3,
+              "interpolated": 30,
+              "wide_bracket": 13,
+              "conditions_changed": 16,
+              "no_followup": 2
+            },
+            "maeLevel": 88005.03333333333,
+            "maePowerAa": 25.921794639400364,
+            "maeEtaHours": null
+          },
+          "paired": {
+            "candidates": 30,
+            "scored": 30,
+            "coverage": 1,
+            "reasons": {
+              "interpolated": 30
+            },
+            "maeLevel": 88005.03333333333,
+            "maePowerAa": 25.921794639400364,
+            "maeEtaHours": null
+          }
+        },
+        "prior_one_anchor": {
+          "all": {
+            "candidates": 64,
+            "scored": 18,
+            "coverage": 0.28125,
+            "reasons": {
+              "interpolated": 18,
+              "no_prediction": 15,
+              "wide_bracket": 13,
+              "conditions_changed": 16,
+              "no_followup": 2
+            },
+            "maeLevel": 1065538.9444444445,
+            "maePowerAa": 225.47861769203936,
+            "maeEtaHours": null
+          }
+        },
+        "local_one_anchor": {
+          "all": {
+            "candidates": 64,
+            "scored": 0,
+            "coverage": 0,
+            "reasons": {
+              "no_prediction": 33,
+              "wide_bracket": 13,
+              "conditions_changed": 16,
+              "no_followup": 2
+            },
+            "maeLevel": null,
+            "maePowerAa": null,
+            "maeEtaHours": null
+          }
+        }
+      },
+      "ETA": {
+        "prior_and_local": {
+          "all": {
+            "candidates": 64,
+            "scored": 40,
+            "coverage": 0.625,
+            "reasons": {
+              "interpolated": 40,
+              "wide_bracket": 14,
+              "conditions_changed": 9,
+              "no_followup": 1
+            },
+            "maeLevel": null,
+            "maePowerAa": null,
+            "maeEtaHours": 0.6438727951832212
+          },
+          "paired": {
+            "candidates": 36,
+            "scored": 36,
+            "coverage": 1,
+            "reasons": {
+              "interpolated": 36
+            },
+            "maeLevel": null,
+            "maePowerAa": null,
+            "maeEtaHours": 0.7004929281165387
+          }
+        },
+        "local_only": {
+          "all": {
+            "candidates": 64,
+            "scored": 36,
+            "coverage": 0.5625,
+            "reasons": {
+              "no_prediction": 4,
+              "interpolated": 36,
+              "wide_bracket": 14,
+              "conditions_changed": 9,
+              "no_followup": 1
+            },
+            "maeLevel": null,
+            "maePowerAa": null,
+            "maeEtaHours": 0.7434287263243695
+          },
+          "paired": {
+            "candidates": 36,
+            "scored": 36,
+            "coverage": 1,
+            "reasons": {
+              "interpolated": 36
+            },
+            "maeLevel": null,
+            "maePowerAa": null,
+            "maeEtaHours": 0.7434287263243695
+          }
+        },
+        "prior_one_anchor": {
+          "all": {
+            "candidates": 64,
+            "scored": 23,
+            "coverage": 0.359375,
+            "reasons": {
+              "interpolated": 23,
+              "no_prediction": 17,
+              "wide_bracket": 14,
+              "conditions_changed": 9,
+              "no_followup": 1
+            },
+            "maeLevel": null,
+            "maePowerAa": null,
+            "maeEtaHours": 7.1078593932982574
+          }
+        },
+        "local_one_anchor": {
+          "all": {
+            "candidates": 64,
+            "scored": 0,
+            "coverage": 0,
+            "reasons": {
+              "no_prediction": 40,
+              "wide_bracket": 14,
+              "conditions_changed": 9,
+              "no_followup": 1
+            },
+            "maeLevel": null,
+            "maePowerAa": null,
+            "maeEtaHours": null
+          }
+        }
+      }
+    }
+  }
+}

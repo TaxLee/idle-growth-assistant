@@ -1,10 +1,14 @@
+import { RebirthLevelPrompt } from './RebirthLevelPrompt'
+import { screenshotText } from '../../import/screenshot'
 import { useEffect, useRef, useState } from 'react'
 import { parseLevel } from '../../domain/power'
 import { parseInstant, wallTime } from '../../domain/historyTime'
-import { saveRecord } from '../../storage/history'
+import { saveScreenshotObservation } from '../../storage/history'
+import { playerDatabase, useSlot } from '../../app/useSlot'
 import type { recognizeScreenshot } from '../../import/recognizeScreenshot'
 
 type Result = Awaited<ReturnType<typeof recognizeScreenshot>> & {
+  fileHash: string
   timeZone: string
 }
 
@@ -16,13 +20,14 @@ export function ScreenshotEntry({
   revision: number
 }) {
   const [result, setResult] = useState<Result>()
+  const slot = useSlot()
   const [level, setLevel] = useState('')
-  const [expRate, setExpRate] = useState('')
   const [instant, setInstant] = useState('')
   const [fileName, setFileName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [boundaryId, setBoundaryId] = useState<string>()
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     if (result) dialog.current?.showModal()
@@ -37,14 +42,22 @@ export function ScreenshotEntry({
       const { recognizeScreenshot } =
         await import('../../import/recognizeScreenshot')
       const next = await recognizeScreenshot(file, uploaded, zone)
-      setExpRate(next.expRate)
+      const digest = await crypto.subtle.digest(
+        'SHA-256',
+        await file.arrayBuffer(),
+      )
+      const fileHash = Array.from(new Uint8Array(digest), (n) =>
+        n.toString(16).padStart(2, '0'),
+      ).join('')
       setLevel(next.level)
       setInstant(wallTime(next.time.timestamp, zone))
       setFileName(file.name)
-      setResult({ ...next, timeZone: zone })
-    } catch {
+      setResult({ ...next, timeZone: zone, fileHash })
+    } catch (problem) {
       setError(
-        '无法识别这张截图。请选用清晰的 PNG 或 JPEG 原图，或在快捷录入中填写等级。',
+        problem instanceof Error && /识别资源|32 MB/.test(problem.message)
+          ? problem.message
+          : '无法识别这张截图。请选用清晰的 PNG 或 JPEG 原图，或在快捷录入中填写等级。',
       )
     } finally {
       setBusy(false)
@@ -66,30 +79,37 @@ export function ScreenshotEntry({
               precision: 'second' as const,
             }
           : parseInstant(instant, result.timeZone)
-      await saveRecord(
+      const identityTime =
+        result.time.source === '上传时间' && instant === original
+          ? 'upload'
+          : time.timestamp
+      const saved = await saveScreenshotObservation(
         {
-          id: crypto.randomUUID(),
+          id: `screenshot:${result.fileHash}:${identityTime}:${value}`,
           source: 'screenshot',
           level: value,
           sequence: 0,
           time,
-          ...(expRate.trim() && { note: '每分钟经验收益 · ' + expRate.trim() }),
-          screenshotText: [
+          screenshotText: screenshotText(
             fileName,
-            result.time.source + ' · ' + original,
-            '识别原文',
-            result.raw.trim() || '（空）',
-          ].join('\n'),
+            result.time.source,
+            original,
+            result.raw,
+          ),
         },
         {
-          mode: 'create',
-          position: 'last',
           expectedRevision: revision,
           asOf: Date.now(),
         },
+        playerDatabase(slot),
       )
       setResult(undefined)
-      setNotice('截图等级已保存：' + value + ' 级。')
+      if (saved.created && value === '1') setBoundaryId(saved.row.id)
+      setNotice(
+        saved.created
+          ? '截图等级已保存：' + value + ' 级。'
+          : '这张截图的等级已经保存。',
+      )
     } catch (problem) {
       setError(
         problem instanceof Error ? problem.message : '保存失败，请重试。',
@@ -100,9 +120,15 @@ export function ScreenshotEntry({
   }
   return (
     <section className="history-panel" aria-labelledby="screenshot-title">
+      {boundaryId && (
+        <RebirthLevelPrompt
+          boundaryId={boundaryId}
+          onDone={() => setBoundaryId(undefined)}
+        />
+      )}
       <h2 id="screenshot-title">截图录入</h2>
       <label>
-        选择游戏截图
+        选择游戏截图（竖屏战斗界面）
         <input
           type="file"
           accept="image/png,image/jpeg"
@@ -114,7 +140,6 @@ export function ScreenshotEntry({
           }}
         />
       </label>
-      <p>从竖屏战斗界面读取右上角角色等级。截图只在本机处理。</p>
       {((busy && !result) || notice) && (
         <p role="status">{busy && !result ? '正在识别截图…' : notice}</p>
       )}
@@ -151,15 +176,6 @@ export function ScreenshotEntry({
               />
             </label>
             {level.trim() === '1' && <p>等级 1 会开始新的转生周期。</p>}
-            <img src={result.ratePreview} alt="原图经验收益区域" />
-            <label>
-              每分钟经验收益（选填）
-              <input
-                value={expRate}
-                placeholder="如 62.54CC"
-                onChange={(e) => setExpRate(e.target.value)}
-              />
-            </label>
             <label>
               记录时间（{result.timeZone}）
               <input
@@ -170,13 +186,6 @@ export function ScreenshotEntry({
                 onChange={(e) => setInstant(e.target.value)}
               />
             </label>
-            <p>时间来源 · {result.time.source}</p>
-            <details>
-              <summary>查看识别原文</summary>
-              <pre className="whitespace-pre-wrap">
-                {result.raw || '未识别到文字'}
-              </pre>
-            </details>
             {error && <p role="alert">{error}</p>}
             <div className="flex gap-3">
               <button

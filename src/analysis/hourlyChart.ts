@@ -55,11 +55,11 @@ export function hourlyReading(
     timestamp <= chart.projected[2].timestamp
   ) {
     const result = projectForecast(rate, { kind: 'time', timestamp })
-    if (result.estimatedPowerRaw && result.estimatedLevel)
+    if (result.levelPowerRaw && result.estimatedLevel)
       readings.push({
         label: '模型预测',
         level: result.estimatedLevel,
-        raw: BigInt(result.estimatedPowerRaw),
+        raw: BigInt(result.levelPowerRaw),
       })
   }
   return readings

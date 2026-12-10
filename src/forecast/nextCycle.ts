@@ -1,5 +1,5 @@
 import { measurementMismatch } from '../domain/calculatorMeasurement'
-import { historyAt } from '../domain/timeline'
+import { timelineAt } from '../domain/timeline'
 import type { Observation } from '../domain/history'
 import { integerCubeRoot, powerFromLevel } from '../domain/power'
 import { horizons } from './horizons'
@@ -30,7 +30,7 @@ export function nextCycleForecast(
   const {
     context,
     grouping: { cycles, segments, suggestions },
-  } = historyAt(history.observations, history.events, asOf)
+  } = timelineAt(history, asOf)
   const declines = new Set(suggestions.map((s) => s.afterId))
   const curves: { start: number; points: Observation[] }[] = []
   for (const cycle of cycles) {

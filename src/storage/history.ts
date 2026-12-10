@@ -1,5 +1,9 @@
+import { segmentCycles } from '../domain/cycles'
+import { withAttributeOcr } from '../domain/calculatorMeasurement'
 import {
   compareTimed,
+  type BalancePhase,
+  type BalanceObservation,
   reviseRecord,
   defaultTimeZone,
   type Observation,
@@ -13,10 +17,14 @@ import { detectOverlap, matchedOrigins } from './overlap'
 import { positionRecord, type RecordPosition } from '../domain/recordOrder'
 import {
   validateEvent,
+  validateBalance,
   validateObservation,
   validateSettings,
 } from './validation'
 
+import { balancePhases, ledgerReferences } from '../domain/rebirthLedger'
+import { currentRebirth, timelineAt } from '../domain/timeline'
+import { jsonEqual } from './jsonEqual'
 import { entryKeys } from './workspace'
 
 export function initialState(): LocalState {
@@ -25,23 +33,37 @@ export function initialState(): LocalState {
 
 export async function readHistory(database = db) {
   return database.transaction('r', database.tables, async () => {
-    const [observations, events, sources, metadata, deletions] =
-      await Promise.all([
-        database.observations.toArray(),
-        database.events.toArray(),
-        database.sources.toArray(),
-        database.metadata.get('state'),
-        database.deletions.toArray(),
-      ])
+    const [
+      observations,
+      events,
+      sources,
+      metadata,
+      deletions,
+      balances,
+      planTrials,
+    ] = await Promise.all([
+      database.observations.toArray(),
+      database.events.toArray(),
+      database.sources.toArray(),
+      database.metadata.get('state'),
+      database.deletions.toArray(),
+      database.balances.toArray(),
+      database.planTrials.toArray(),
+    ])
     const { revision, settings } = metadata ?? initialState()
     return {
+      ...(planTrials.length && { planTrials }),
       observations: observations.sort(compareTimed),
       events,
       sources,
       settings,
       revision,
+      ...(metadata?.lastBackupGeneratedAt !== undefined && {
+        lastBackupGeneratedAt: metadata.lastBackupGeneratedAt,
+      }),
       ...(metadata?.aliases?.length && { aliases: metadata.aliases }),
       deletions,
+      balances,
     }
   })
 }
@@ -77,6 +99,19 @@ export function planImport(
   )
   const existingEvents = new Map(current.events.map((e) => [e.id, e]))
   const existingSources = new Set(current.sources.map((s) => s.id))
+  const reserved = new Set(
+    [
+      ...current.balances,
+      ...(current.aliases ?? []),
+      ...(current.planTrials ?? []),
+    ].map((r) => r.id),
+  )
+  if (
+    [source, ...parsed.observations, ...parsed.events].some((r) =>
+      reserved.has(r.id),
+    )
+  )
+    throw new Error('导入编号与现有数据冲突。')
   const storedSource = existingSources.has(source.id)
   if (
     existingObservations.has(source.id) ||
@@ -198,7 +233,7 @@ async function insertImportRows(
             ),
         )
       const placed = positionRecord(
-        row,
+        { ...row, firstKnownAt: asOf },
         peers,
         next ? { beforeId: matches.get(next.id) ?? next.id } : 'last',
       )
@@ -264,7 +299,7 @@ export async function commitImport(
     parsed.issues.some((i) => i.severity === 'error')
   )
     throw new Error('存在无效行，请修正后重试，或明确选择仅导入有效行。')
-  return database.transaction('rw', database.tables, async () => {
+  return database.writeTransaction(database.tables, async () => {
     const current = await readHistory(database)
     const { observations, events, storedSource, candidates, linked } =
       planImport(parsed, current)
@@ -295,7 +330,16 @@ export async function commitImport(
         ...parsed.source,
         ...(links.length > 0 && { matches: links }),
       })
-    const fresh = observations.filter((o) => !mapped.has(o.id))
+    const firstKnownAt = options.asOf ?? Date.now()
+    if (
+      !Number.isSafeInteger(firstKnownAt) ||
+      firstKnownAt < 0 ||
+      firstKnownAt > 8640000000000000
+    )
+      throw new Error('获知时刻无效。')
+    const fresh = observations
+      .map((row) => ({ ...row, firstKnownAt }))
+      .filter((o) => !mapped.has(o.id))
     if (fresh.length || mapped.size)
       await insertImportRows(
         fresh,
@@ -303,9 +347,11 @@ export async function commitImport(
         new Map(links.map((m) => [m.observationId, m.recordId])),
         current,
         database,
-        options.asOf ?? Date.now(),
+        firstKnownAt,
       )
-    await database.events.bulkAdd(events)
+    await database.events.bulkAdd(
+      events.map((row) => ({ ...row, firstKnownAt })),
+    )
     if (!storedSource || observations.length || events.length)
       await advanceRevision(database)
     return {
@@ -326,6 +372,7 @@ export async function requireRevision(
 }
 
 type SaveOptions = {
+  balances?: Partial<Record<BalancePhase, string | null>>
   draftId?: string
   mode: 'create' | 'edit'
   expectedRevision: number
@@ -341,19 +388,68 @@ export function saveRecord(
   return writeRecord(record, options, database)
 }
 
+/** Screenshot IDs contain the file digest and confirmed time/level. A retry cannot create another boundary. */
+export function saveScreenshotObservation(
+  row: Observation,
+  options: Pick<SaveOptions, 'expectedRevision' | 'asOf'>,
+  database = db,
+) {
+  return database.writeTransaction(database.tables, async () => {
+    const existing = await database.observations.get(row.id)
+    if (existing?.source === 'screenshot')
+      return { row: existing, created: false }
+    const saved = await saveRecord(
+      row,
+      { ...options, mode: 'create', position: 'last' },
+      database,
+    )
+    return { row: saved, created: true }
+  })
+}
+
+export async function saveCurrentSettlement(
+  eventId: string,
+  raw: string,
+  expectedRevision: number,
+  asOf: number,
+  database = db,
+) {
+  const history = await readHistory(database)
+  const rebirth = currentRebirth(timelineAt(history, asOf))
+  if (!rebirth || rebirth.id !== eventId)
+    throw new Error('本轮转生已改变，请返回概览核对。')
+  if (rebirth.actualSettledPowerRaw !== undefined)
+    throw new Error('本次转生已记录实际到账，请返回概览查看。')
+  // The edit transaction rechecks the revision before changing the original receipt.
+  return saveRecord(
+    { ...rebirth, actualSettledPowerRaw: raw },
+    { mode: 'edit', position: 'keep', expectedRevision, asOf },
+    database,
+  )
+}
+
 async function writeRecord(
   record: HistoryRecord,
   options: Omit<SaveOptions, 'mode'> & { mode: SaveOptions['mode'] | 'upsert' },
   database: HistoryDatabase,
 ) {
+  const balanceEdits = structuredClone(options.balances ?? {})
   let value = structuredClone(record)
-  if ('level' in value) validateObservation(value)
-  else validateEvent(value)
-  return database.transaction('rw', database.tables, async () => {
+  return database.writeTransaction(database.tables, async () => {
     await requireRevision(database, options.expectedRevision)
     const history = await readHistory(database)
     const rows = [...history.observations, ...history.events]
     const previous = rows.find((r) => r.id === value.id)
+    if (
+      options.mode !== 'create' &&
+      'level' in value &&
+      previous &&
+      'level' in previous &&
+      previous.attributeOcr
+    )
+      value = withAttributeOcr(value, previous.attributeOcr)
+    if ('level' in value) validateObservation(value)
+    else validateEvent(value)
     if (
       history.sources.some((s) => s.id === value.id) ||
       history.deletions.some((d) => d.id === value.id)
@@ -361,7 +457,22 @@ async function writeRecord(
       throw new Error('记录编号冲突或记录已删除。')
     const creating =
       options.mode === 'create' || (options.mode === 'upsert' && !previous)
+    if (
+      !Number.isSafeInteger(options.asOf) ||
+      options.asOf < 0 ||
+      options.asOf > 8640000000000000
+    )
+      throw new Error('获知时刻无效。')
+    if (
+      history.balances.some((b) => b.id === value.id) ||
+      history.planTrials?.some((t) => t.id === value.id) ||
+      history.aliases?.some((a) => a.id === value.id)
+    )
+      throw new Error('记录编号冲突。')
     if (creating) {
+      if (value.revisions || value.editedAt !== undefined)
+        throw new Error('新增记录不能带有修订历史。')
+      value = { ...value, firstKnownAt: options.asOf }
       if (previous) throw new Error('记录编号已存在。')
       if (
         options.mode === 'create' &&
@@ -394,8 +505,6 @@ async function writeRecord(
         previous.sourceLine !== value.sourceLine
       )
         throw new Error('需要保留原始来源与行号。')
-      if (!Number.isSafeInteger(options.asOf) || options.asOf < 0)
-        throw new Error('修订时间无效。')
       value = reviseRecord(value, previous, options.asOf)
     }
     const { row, reordered } = positionRecord(value, rows, options.position)
@@ -412,6 +521,50 @@ async function writeRecord(
       if ('level' in item) await database.observations.put(item)
       else await database.events.put(item)
     }
+    if (
+      'level' in row &&
+      row.confirmedFinalLevel !== undefined &&
+      history.events.some(
+        (e) => e.type === 'rebirth' && e.time.timestamp === row.time.timestamp,
+      )
+    ) {
+      // A paired legacy event owns the answer and its old receipt. Revise it in this
+      // transaction so deleting the redundant 1 or replaying the ledger keeps the answer.
+      const at = row.time.timestamp
+      const sameTime = await database.observations
+        .where('time.timestamp')
+        .equals(at)
+        .toArray()
+      const events = (await database.events.toArray()).filter(
+        (e) => e.time.precision !== 'date' && e.time.timestamp === at,
+      )
+      const pairs = segmentCycles(sameTime, events).rebirthLevels
+      const event = events.find(
+        (e) => e.type === 'rebirth' && pairs.get(e.id)?.id === row.id,
+      )
+      if (event?.type === 'rebirth') {
+        if (row.confirmedFinalLevel !== event.confirmedFinalLevel)
+          await database.events.put(
+            reviseRecord(
+              { ...event, confirmedFinalLevel: row.confirmedFinalLevel },
+              event,
+              options.asOf,
+            ),
+          )
+        delete row.confirmedFinalLevel
+        await database.observations.put(row)
+      }
+    }
+    if ('type' in row && (row.type === 'rebirth' || row.type === 'upgrade')) {
+      await writeBalances(database, row, balanceEdits, options.asOf)
+      ledgerReferences(
+        await database.events.toArray(),
+        await database.balances.toArray(),
+        history.deletions,
+        history.observations,
+      )
+    } else if (Object.keys(balanceEdits).length)
+      throw new Error('余额需要关联转生或购买。')
     if (
       options.draftId &&
       (await database.workspace.get('entry.id'))?.value === options.draftId
@@ -435,20 +588,91 @@ export async function saveEvent(
   )
 }
 
+async function writeBalances(
+  database: HistoryDatabase,
+  event: HistoryEvent,
+  changes: Partial<Record<BalancePhase, string | null>>,
+  asOf: number,
+) {
+  const phases = balancePhases(event)
+  for (const [key, powerRaw] of Object.entries(changes)) {
+    const phase = key as BalancePhase
+    if (!phases.includes(phase)) throw new Error('余额阶段与所属事件不符。')
+    const previous = await database.balances
+      .where('[eventId+phase]')
+      .equals([event.id, phase])
+      .first()
+    if (!previous && powerRaw === null) continue
+    const last = previous?.versions.at(-1)
+    if (event.time.precision === 'date') {
+      if (powerRaw === null && last?.powerRaw == null) continue
+      if (powerRaw !== null || !last)
+        throw new Error('请填写余额实测的准确时刻。')
+    }
+    const time = event.time.precision === 'date' ? last!.time : event.time
+    if (last && last.powerRaw === powerRaw && jsonEqual(last.time, time))
+      continue
+    const balance: BalanceObservation = {
+      id: previous?.id ?? 'balance:' + phase + ':' + event.id,
+      eventId: event.id,
+      phase,
+      source: 'manual',
+      versions: [
+        ...(previous?.versions ?? []),
+        { knownAt: asOf, time, powerRaw },
+      ],
+    }
+    validateBalance(balance)
+    if (previous) await database.balances.put(balance)
+    else {
+      const id = balance.id
+      if (
+        (await database.events.get(id)) ||
+        (await database.observations.get(id)) ||
+        (await database.deletions.get(id)) ||
+        (await database.sources.get(id)) ||
+        (await database.metadata.get('state'))?.aliases?.some(
+          (a) => a.id === id,
+        )
+      )
+        throw new Error('余额编号与现有记录冲突。')
+      await database.balances.add(balance)
+    }
+  }
+}
+
 export async function deleteRecord(
   id: string,
   expectedRevision: number,
   database = db,
+  asOf = Date.now(),
 ) {
-  return database.transaction('rw', database.tables, async () => {
+  return database.writeTransaction(database.tables, async () => {
     await requireRevision(database, expectedRevision)
     const row =
       (await database.observations.get(id)) ?? (await database.events.get(id))
     if (!row) throw new Error('记录已删除，请刷新。')
+    if (
+      !Number.isSafeInteger(asOf) ||
+      asOf > 8640000000000000 ||
+      asOf < (row.editedAt ?? row.firstKnownAt ?? 0)
+    )
+      throw new Error('删除时刻无效。')
+    if (await database.events.where('rebirthId').equals(id).count())
+      throw new Error('请先解除关联购买或删除购买，再删除转生。')
+    if ('type' in row)
+      await writeBalances(
+        database,
+        row,
+        Object.fromEntries(balancePhases(row).map((p) => [p, null])),
+        asOf,
+      )
     const kind = 'level' in row ? 'observation' : 'event'
     await database.deletions.add({
       id,
       kind,
+      deletedAt: asOf,
+      row,
       source: row.source,
       ...(row.sourceFileId && {
         sourceFileId: row.sourceFileId,
@@ -467,7 +691,7 @@ export async function saveSettings(
   database = db,
 ) {
   validateSettings(settings)
-  return database.transaction('rw', database.metadata, async () => {
+  return database.writeTransaction([database.metadata], async () => {
     await requireRevision(database, expectedRevision)
     await advanceRevision(database, settings)
   })

@@ -1,7 +1,8 @@
-import { createWorker, OEM, PSM } from 'tesseract.js'
-import workerPath from 'tesseract.js/dist/worker.min.js?url'
-import corePath from 'tesseract.js-core/tesseract-core-lstm.wasm.js?url'
-import chinese from '@tesseract.js-data/chi_sim/4.0.0_best_int/chi_sim.traineddata.gz?url'
+import { PSM } from 'tesseract.js'
+import {
+  createScreenshotWorker,
+  prepareScreenshotResources,
+} from './screenshotWorker'
 import { parse } from 'exifr'
 import {
   screenshotLevel,
@@ -45,8 +46,15 @@ export async function recognizeScreenshot(
   file: File,
   uploaded: number,
   zone: string,
+  signal?: AbortSignal,
 ) {
   if (file.size > 32 * 1024 * 1024) throw new Error('请选择小于 32 MB 的截图。')
+  try {
+    await prepareScreenshotResources()
+  } catch {
+    throw new Error('截图识别资源尚未就绪，请联网后重新选择截图。')
+  }
+  signal?.throwIfAborted()
   const image = await createImageBitmap(file)
   let card, rate
   try {
@@ -59,19 +67,12 @@ export async function recognizeScreenshot(
     () => undefined,
   )
   const time = screenshotTime(tags ?? {}, file.lastModified, uploaded, zone)
-  const modelURL = new URL(chinese, window.location.href)
-  const worker = await createWorker('chi_sim', OEM.LSTM_ONLY, {
-    langPath: new URL('.', modelURL).href,
-    gzip: modelURL.pathname.endsWith('.gz'),
-    corePath,
-    workerPath,
-    workerBlobURL: false,
-    cacheMethod: 'none',
-    errorHandler: () => {},
-  })
+  const worker = await createScreenshotWorker()
   try {
+    signal?.throwIfAborted()
     await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT })
     const { data } = await worker.recognize(card)
+    signal?.throwIfAborted()
     const income = await worker.recognize(rate)
     return {
       raw: [data.text.trim(), income.data.text.trim()].join('\n'),

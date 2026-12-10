@@ -1,3 +1,7 @@
+import {
+  experienceExponents,
+  type WorkbookScenario,
+} from '../domain/workbookScenario'
 import { parseInstant } from '../domain/historyTime'
 
 export function screenshotTime(
@@ -53,4 +57,26 @@ export function screenshotExpRate(raw: string) {
     if (match) return match[1]
   }
   return ''
+}
+
+export function screenshotWorkbookRate(rate: string) {
+  const match = /^(\d+(?:\.\d+)?)([A-Z]{0,2})$/.exec(rate)
+  if (!match) return
+  const unit = match[2] || '原始经验'
+  if (!Object.hasOwn(experienceExponents, unit)) return
+  return { amount: match[1], unit: unit as WorkbookScenario['experienceUnit'] }
+}
+
+export function screenshotText(
+  fileName: string,
+  source: string,
+  at: string,
+  raw: string,
+) {
+  return [
+    fileName,
+    source + ' · ' + at,
+    '识别原文',
+    raw.trim() || '（空）',
+  ].join('\n')
 }

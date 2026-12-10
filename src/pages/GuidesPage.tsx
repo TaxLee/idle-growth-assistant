@@ -41,11 +41,6 @@ export function GuidesPage() {
             <details key={g.id}>
               <summary>{g.title}</summary>
               <p className="leading-relaxed">{g.body}</p>
-              <p className="my-3 text-xs text-slate-400">
-                {g.sourceLabel} ·{' '}
-                {g.verifiedStatus === 'verified' ? '已核验' : '玩家建议'} ·{' '}
-                {g.gameVersion} · 更新于 {g.updatedAt}
-              </p>
             </details>
           ))}
         </div>

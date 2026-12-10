@@ -1,9 +1,14 @@
+import { TutorialLauncher } from '../tutorial/TutorialLauncher'
 import { RealmBackdrop } from '../app/RealmBackdrop'
-import { historyAt } from '../domain/timeline'
-import { estimateRate } from '../forecast/predict'
+import { RoundComparisonCard } from '../components/RoundComparisonCard'
+import { compareLastRounds } from '../analysis/roundComparison'
+import { timelineAt } from '../domain/timeline'
+import { liveRoundRate } from '../forecast/liveForecast'
+import { defaultForecastSettings } from '../forecast/predict'
 import { useMemo } from 'react'
 import { useHistorySnapshot } from '../app/useHistorySnapshot'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
+import { useSlot } from '../app/useSlot'
 import { summarizeHistory } from '../analysis/overview'
 import { ObservationChart } from '../components/ObservationChart'
 import { Icon } from '../components/Icon'
@@ -12,7 +17,6 @@ import { formatInstant } from '../format/instant'
 import { formatGamePower } from '../format/scenarioPower'
 import { OverviewForecast } from '../components/forecast/OverviewForecast'
 import { useWorkspace } from '../app/useWorkspace'
-import { forecastOptions } from '../components/forecast/fields'
 
 import { RealmArtwork } from '../components/RealmArtwork'
 
@@ -24,6 +28,21 @@ function duration(ms: number) {
 
 const recordLevel = '/records?add=level&return=overview'
 
+function OverviewActions({ first = false }: { first?: boolean }) {
+  return (
+    <div className="overview-actions">
+      <Link className="mist-action" to={recordLevel}>
+        <Icon name="plus" />
+        {first ? '添加首条记录' : '记录等级'}
+      </Link>
+      <Link className="skin-shortcut" to="/settings#skin-heading">
+        <Icon name="palette" />
+        皮肤设置
+      </Link>
+    </div>
+  )
+}
+
 function EmptyOverview({ firstVisit }: { firstVisit: boolean }) {
   const { values, write } = useWorkspace()
   const tutorial = firstVisit && values['overview.tutorial'] !== 'done'
@@ -31,11 +50,7 @@ function EmptyOverview({ firstVisit }: { firstVisit: boolean }) {
     <div className="empty-overview">
       <section className="ridge-hero empty-hero">
         <h2>尚无等级记录</h2>
-        <p>记下游戏中的等级，即可查看本轮的成长曲线与理论神力。</p>
-        <Link className="accent-action" to={recordLevel}>
-          <Icon name="plus" />
-          添加首条记录
-        </Link>
+        <OverviewActions first />
       </section>
       <div className="empty-shortcuts">
         <Link
@@ -46,7 +61,6 @@ function EmptyOverview({ firstVisit }: { firstVisit: boolean }) {
           <Icon name="upload" />
           <span>
             <strong>导入历史 TXT / CSV</strong>
-            <small>粘贴记录或选择文件，预览后保存。</small>
           </span>
           <Icon name="arrow" />
         </Link>
@@ -54,7 +68,6 @@ function EmptyOverview({ firstVisit }: { firstVisit: boolean }) {
           <Icon name="guides" />
           <span>
             <strong>了解计算规则</strong>
-            <small>查阅神力单位与转生记录规则。</small>
           </span>
           <Icon name="arrow" />
         </Link>
@@ -64,30 +77,10 @@ function EmptyOverview({ firstVisit }: { firstVisit: boolean }) {
           className="first-steps overview-panel"
           aria-labelledby="tutorial-title"
         >
-          <h2 id="tutorial-title">第一次使用？从这里开始</h2>
-          <ol>
-            <li>
-              <strong>记下起点</strong>
-              <p>
-                用「添加首条记录」填入游戏等级和观测时间。已有笔记可以直接导入。
-              </p>
-            </li>
-            <li>
-              <strong>补上环境</strong>
-              <p>
-                在「当前秘境」选择所在次元和阶段。转生时点「标记转生」，从 1
-                级开始新一轮。
-              </p>
-            </li>
-            <li>
-              <strong>看成长趋势</strong>
-              <p>
-                过一段时间再记一次等级。概览会连起同一环境的观测点，样本足够后即可查看预测。
-              </p>
-            </li>
-          </ol>
+          <h2 id="tutorial-title">第一次用成长助手</h2>
+          <TutorialLauncher />
           <button onClick={() => write({ 'overview.tutorial': 'done' })}>
-            知道了
+            收起入门提示
           </button>
         </section>
       )}
@@ -98,30 +91,36 @@ function EmptyOverview({ firstVisit }: { firstVisit: boolean }) {
 export function OverviewPage() {
   const { snapshot, error, retry, asOf } = useHistorySnapshot()
   const { values } = useWorkspace()
-  const staleHours = forecastOptions(values).staleHours
+  const staleHours = defaultForecastSettings.staleHours
   const timeline = useMemo(
-    () => snapshot && historyAt(snapshot.observations, snapshot.events, asOf),
+    () => snapshot && timelineAt(snapshot, asOf),
     [snapshot, asOf],
   )
   const summary = useMemo(
     () =>
-      snapshot &&
+      timeline &&
       summarizeHistory(
-        snapshot.observations,
-        snapshot.events,
+        timeline.sourceObservations,
+        timeline.sourceEvents,
         asOf,
         staleHours,
         timeline,
       ),
-    [snapshot, asOf, staleHours, timeline],
+    [asOf, staleHours, timeline],
   )
-  const rate = useMemo(
-    () =>
-      snapshot &&
-      estimateRate(snapshot, asOf, forecastOptions(values), timeline),
-    [snapshot, asOf, values, timeline],
+  const rate = useMemo(() => timeline && liveRoundRate(timeline), [timeline])
+  const comparison = useMemo(
+    () => timeline && compareLastRounds(timeline),
+    [timeline],
   )
   const zone = snapshot?.settings.timeZone ?? 'Asia/Shanghai'
+  const { state } = useLocation()
+  const slot = useSlot()
+  const receipt = state?.savedLevel
+  const savedLevel =
+    receipt?.slot === slot.id
+      ? snapshot?.observations.find((row) => row.id === receipt.id)
+      : undefined
   const last = summary?.last
   const raw = last && powerFromLevel(BigInt(last.level))
   const current = summary?.current
@@ -137,21 +136,41 @@ export function OverviewPage() {
     <div className="mist-dashboard">
       <div className="mist-heading">
         <h1>成长概览</h1>
-        {last && (
-          <Link className="mist-action" to={recordLevel}>
-            <Icon name="plus" />
-            记录等级
-          </Link>
-        )}
+        {last && <OverviewActions />}
       </div>
       {error ? (
         <p role="alert">
           本地历史读取失败。<button onClick={retry}>重新读取</button>
         </p>
-      ) : !summary || !snapshot || !rate ? (
+      ) : !summary || !snapshot || !timeline || !rate ? (
         <p role="status">正在读取本地历史…</p>
       ) : (
         <>
+          {savedLevel && (
+            <section
+              className="overview-panel saved-level"
+              aria-label="刚保存的等级"
+            >
+              <div role="status">
+                <h2>刚保存的等级</h2>
+                <strong>
+                  {BigInt(savedLevel.level).toLocaleString('zh-CN')} 级
+                </strong>
+                <p>记录时间 · {formatInstant(savedLevel.time, zone)}</p>
+              </div>
+              <Link
+                className="skin-shortcut"
+                to={
+                  recordLevel +
+                  '&' +
+                  new URLSearchParams({ edit: savedLevel.id, slot: slot.id })
+                }
+              >
+                修改这条记录
+              </Link>
+            </section>
+          )}
+          {comparison && <RoundComparisonCard result={comparison} />}
           {!last && (
             <EmptyOverview
               firstVisit={
@@ -175,14 +194,6 @@ export function OverviewPage() {
                       ? '待核实'
                       : '未记录')}
                 </strong>
-                {!realm && (
-                  <Link
-                    className="realm-select"
-                    to="/records?add=realm&return=overview"
-                  >
-                    选择秘境
-                  </Link>
-                )}
               </div>
               <div className="mist-stat mist-level">
                 <h2>最后实测等级</h2>
@@ -216,22 +227,20 @@ export function OverviewPage() {
             </section>
             <section aria-label="本轮状态" className="mist-cycle">
               <span>
-                历次实际结算合计（{summary.settlementCount} 笔）{' '}
-                <b>
-                  {summary.settled === undefined
-                    ? '未记录'
-                    : formatGamePower(summary.settled)}
-                </b>
+                本轮记录 <b>{current?.observations.length ?? 0} 条</b> · {span}
               </span>
               <details>
                 <summary>本轮详情</summary>
+                {summary.settled !== undefined && (
+                  <p>
+                    历次实际结算合计（{summary.settlementCount} 笔）{' '}
+                    {formatGamePower(summary.settled)}
+                  </p>
+                )}
                 <p>
                   秘境 {realm ?? '未记录'} · 异能{' '}
                   {summary.context.state.talentTier ?? '未记录'}{' '}
                   {summary.context.state.expBonusDisplay}
-                </p>
-                <p>
-                  本轮记录 {current?.observations.length ?? 0} 条 · {span}
                 </p>
                 {current?.startTime !== undefined && first && (
                   <p>转生时刻 {formatInstant(first.time, zone)}</p>
@@ -253,8 +262,19 @@ export function OverviewPage() {
                 </Link>
               )}
             </section>
-            <OverviewForecast rate={rate} asOf={asOf} zone={zone} />
-            <ObservationChart summary={summary} rate={rate} zone={zone} />
+            <OverviewForecast
+              timeline={timeline}
+              revision={snapshot.revision}
+              aliases={snapshot.aliases}
+              rate={rate}
+              asOf={asOf}
+              zone={zone}
+            />
+            <ObservationChart
+              summary={summary}
+              rate={rate.timed ?? rate}
+              zone={zone}
+            />
             <section
               className="overview-panel recent-records"
               aria-label="最近等级记录"
@@ -284,14 +304,8 @@ export function OverviewPage() {
                 查看历史列表
                 <Icon name="arrow" />
               </Link>
-              <p className="recent-count">
-                本轮观测 <strong>{current?.observations.length ?? 0}</strong> 条
-              </p>
               <div className="overview-actions">
-                <Link to="/records?add=rebirth&return=overview">标记转生</Link>
-                <Link to="/records?add=realm&return=overview">
-                  标记秘境变化
-                </Link>
+                <Link to="/records?add=rebirth&return=overview">记录 1 级</Link>
               </div>
             </section>
 
@@ -302,10 +316,6 @@ export function OverviewPage() {
                   <p className="my-2 wrap-anywhere text-xl text-slate-100">
                     {summary.rate}{' '}
                     <span className="text-base text-slate-300">AA/天</span>
-                  </p>
-                  <p className="text-sm">
-                    按这段时间的第一条和最后一条记录计算 ·{' '}
-                    {summary.recent.observations.length} 条等级记录
                   </p>
                   <p className="text-sm">
                     {formatInstant(summary.recent.observations[0].time, zone)}{' '}
@@ -325,9 +335,6 @@ export function OverviewPage() {
                   <Link to="/records">查看记录</Link>
                 </p>
               )}
-              <Link className="mt-2 inline-block py-2 text-sm" to="/forecast">
-                查看成长预测
-              </Link>
             </section>
           </div>
         </>

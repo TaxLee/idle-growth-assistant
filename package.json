@@ -17,7 +17,9 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "backtest": "node scripts/backtest.mjs"
+    "train:prior": "node scripts/train-author-prior.mjs",
+    "backtest": "node scripts/backtest.mjs",
+    "backtest:windows": "node scripts/score-windows.mjs"
   },
   "dependencies": {
     "@tesseract.js-data/chi_sim": "^1.0.0",

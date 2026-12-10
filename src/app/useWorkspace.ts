@@ -1,7 +1,12 @@
 import { createContext, useContext, useSyncExternalStore } from 'react'
-import { WorkspaceStore } from '../storage/workspaceStore'
+import type { WorkspaceStore } from '../storage/workspaceStore'
 
-export const WorkspaceContext = createContext<WorkspaceStore | null>(null)
+type WorkspaceAccess = Pick<
+  WorkspaceStore,
+  'getSnapshot' | 'subscribe' | 'write' | 'retry'
+>
+
+export const WorkspaceContext = createContext<WorkspaceAccess | null>(null)
 
 export function useWorkspace() {
   const store = useContext(WorkspaceContext)

@@ -14,12 +14,24 @@ test('UNIT-01/02 全单位表的精确换算与展示', () => {
   expect(parseGamePower('1 ZZ')).toBe(10n ** 93n)
   expect(parseGamePower('0.000001 K')).toBe(1n)
   expect(formatGamePower(999_999n)).toBe('999,999')
-  const names = [...powerUnits.keys()]
-  expect(names).toHaveLength(31)
+  const names = [
+    'K',
+    'M',
+    'B',
+    'T',
+    ...Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ', (letter) => letter.repeat(2)),
+  ]
+  expect([...powerUnits.keys()]).toEqual(['', ...names])
   for (const [i, unit] of names.entries()) {
-    if (!unit) continue
-    const boundary = 10n ** BigInt(3 + 3 * i)
+    const exponent = 6 + 3 * i
+    const boundary = 10n ** BigInt(exponent)
+    expect(parseGamePower('0.' + '9'.repeat(exponent) + unit)).toBe(
+      boundary - 1n,
+    )
     expect(parseGamePower('1 ' + unit)).toBe(boundary)
+    const above = '1.' + '0'.repeat(exponent - 1) + '1'
+    expect(parseGamePower(above + unit)).toBe(boundary + 1n)
+    expect(formatGamePower(boundary + 1n, exponent)).toBe(above + ' ' + unit)
     expect(formatGamePower(boundary)).toBe('1.000 ' + unit)
     expect(formatGamePower(boundary - 1n).endsWith(' ' + unit)).toBe(false)
   }
