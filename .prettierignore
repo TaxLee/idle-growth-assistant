@@ -9,6 +9,7 @@ fixtures
 src/model-data
 docs/map/FILES.md
 dist-pages
+dist-netlify
 .netlify
 release-artifacts
 backups

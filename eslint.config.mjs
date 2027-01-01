@@ -9,6 +9,7 @@ export default defineConfig([
     ignores: [
       'dist/**',
       'dist-pages/**',
+      'dist-netlify/**',
       'release-artifacts/**',
       'backups/**',
       'local-data/**',

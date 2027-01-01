@@ -12,6 +12,16 @@
 - 所有路径都要保留原文、来源顺序、首次获知时刻、修订和删除凭据。同刻不测速，1 级分轮，显式转生与同刻相邻的 1 级最多配对一次。回测只可使用截点已知的信息。
 - 修改存档需核对新旧档双向交换、原样保留、冲突保护、事务回滚和跨档隔离。禁止用清空存储解决兼容问题。
 
+## 按改动选择验证
+
+使用 Node.js 24、npm 11 与现有锁文件。环境可用且依赖未变时复用已安装依赖。先按影响范围选检查，同一份代码已通过的步骤无需重复。每轮只检查有改动的文件，扩大范围时说明原因。
+
+- **纯文档或文案**　对改动的 Markdown 执行 `npx prettier --check 文件名` 和 `npm run check:map`。界面文案再核对相关页面。索引确实过期时才执行 `npm run update:map`。仅格式化需要修正的文件，避免全仓写入。
+- **局部逻辑**　运行 `npm run verify:quick`，对改动文件执行 ESLint 和 Prettier，再按[影响索引](docs/map/CONTEXT.md)选直接测试。示例 `npm run test:unit -- src/domain/power.test.ts`。脚本可直接用 `node --test scripts/preview.test.mjs`。
+- **局部界面**　在相关代码检查外，用 `npm run test:ui -- e2e/navigation.spec.ts -g 键盘切页` 这类定向命令。它先构建，再用单个手机 Chromium 进程验证。按变更选择实际用例，有跨浏览器差异时加测 WebKit。不要省略文件筛选。
+- **部署配置**　`npm run test:release` 加受影响平台的构建与发布检查。改到 Service Worker、更新、识别路径时再验证离线冷启动、旧版升级和 Pages 子路径。只改自动化配置无需跑全套浏览器。
+- **高风险或完整验收**　存档迁移、核心计算规则、跨页面共用逻辑、离线更新机制或依赖大改，或明确要求完整回归时，集中执行一次 `npm run verify`，覆盖基础检查并跑四组浏览器。按风险补充历史截点、跨档回滚和旧版升级。仅启动器、本机分发包或要求验证重开时，执行 `JOURNAL_LAUNCH_TEST_PORT=4288 npm run verify:launch`。历史报告和性能基准按需复跑。
+
 ## 交付
 
-使用 Node.js 24、npm 和现有锁文件。更新相关文档。功能版本按当地日期把 `Start.command` 中的 `launcher_version` 增至当天下一版。执行 `npm run format`、`npm run update:map`、`npm run verify` 与 `npm run verify:launch`。分析改动按[验收报告](docs/VERIFICATION.md)复跑对应历史和性能对照。交付时报告实际通过、跳过、未测范围和恢复步骤。
+同步相关文档。仅应用功能版本按当地日期递增 `Start.command` 的 `launcher_version`。报告实际验证范围、跳过项、限制和恢复步骤。推送 `main` 将更新两个生产站点，遵照用户的推送授权。检测到自动部署后，检查两个平台的结果，不重复手动上传。详见[验证与部署](README.md#验证与部署)。

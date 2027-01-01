@@ -6,8 +6,7 @@
 
 [GitHub Pages](https://taxlee.github.io/idle-growth-assistant/) 和 [Netlify](https://idle-growth-tool.netlify.app/calculator) 均可从六个页面直接进入。两个网站和本机各自保存数据，换网址前请导出 JSON，在新网址选择空档恢复。首次联网打开「设置」，等离线和截图识别均就绪后再断网。
 
-- 开发环境使用 Node.js 24，执行 `npm ci` 和 `npm run build` 生成本机版。Netlify 使用 `node scripts/netlify.mjs ../site-new` 单独导出到空目录。
-- GitHub Pages 执行 `npm run verify:pages`，只发布 `dist-pages/` 的内容到 `gh-pages` 分支根目录，保留 `.nojekyll`。域名根目录版和 Pages 版的资源地址不同。
+开发与上线流程见[验证与部署](#验证与部署)。
 
 **2027-01-02.1 更新**　另一页恢复或合并本档时，如果本页还有未保存的输入，点「查看旧输入」即可逐项复制，或点「丢弃旧输入」。内容不会自动填回表单，也不随备份导出。请先核对档位、玩家和记录时间。
 
@@ -109,6 +108,29 @@
 - 用 `npm run verify:upgrade -- "/路径/2026-12-30.1/idle-growth-assistant"` 复核双页离线升级，用 `npm run benchmark:receipts` 测量含累积预测凭据的旧档。详情和三版对照命令见[复跑方法](docs/PARITY_REVIEW.md#怎样复跑)。
 
 [历史版本验收](docs/PARITY_REVIEW.md) · [首发验收与复跑方式](docs/VERIFICATION.md) · [产品范围](docs/PRD.md) · [实现与架构](docs/ARCHITECTURE.md) · [已知限制](docs/KNOWN_LIMITATIONS.md) · [实现计划](docs/IMPLEMENTATION_PLAN.md) · [决策记录](docs/DECISIONS.md) · [改动索引](docs/map/CONTEXT.md)
+
+## 验证与部署
+
+按本次改动选择命令，完整验收已经包含快速检查和发布专项。更多选择见[协作说明](AGENTS.md#按改动选择验证)。
+
+| 场景         | 运行方式                                                                                   |
+| ------------ | ------------------------------------------------------------------------------------------ |
+| 只改文档     | `npx prettier --check README.md`（替换为本次文件）和 `npm run check:map`                   |
+| 代码快速检查 | `npm run verify:quick` 核对索引、依赖和架构边界、类型，不启动浏览器                        |
+| 单元测试     | `npm run test:unit -- src/domain/power.test.ts`，按实际改动选择文件，最多两个进程          |
+| 手机交互     | `npm run test:ui -- e2e/navigation.spec.ts -g 键盘切页`，自动构建后跑指定用例              |
+| 静态发布     | `npm run test:release` 检查托管入口、资源完整性、隐私文件隔离和路由                        |
+| 全套回归     | `npm run verify` 覆盖全部常规测试和四种浏览器配置。另按需选用启动器、升级和 Pages 离线专项 |
+
+`test:unit` 与 `test:ui` 省略文件筛选会运行对应组的全部用例。补测 WebKit 时复用刚构建的 `dist`，例如 `npm run test:e2e -- --project=mobile-webkit --workers=1 e2e/navigation.spec.ts -g 键盘切页`。源码有变更时先重新构建。
+
+### 推送 main 自动上线
+
+两个平台独立处理 `main` 的推送，包括仅修改文档的提交。生产构建使用锁文件和 Node.js 24，不启动全套浏览器。推送前在本地完成与改动对应的检查。
+
+- [GitHub Pages 工作流](.github/workflows/pages.yml)执行发布专项和 `npm run build:pages`，仅上传 `dist-pages/`，使用 GitHub Actions 作为 Pages 发布来源。无需再推送 `gh-pages`。可以在 [Actions](https://github.com/TaxLee/idle-growth-assistant/actions/workflows/pages.yml) 查看结果或在 `main` 手动重跑。子目录离线专项执行 `npm run verify:pages`。
+- [Netlify](https://app.netlify.com/projects/idle-growth-tool/overview) 由 `sui-jin` 团队的现有项目连接该仓库。按 [netlify.toml](netlify.toml) 构建根路径版本，并通过 `scripts/netlify.mjs` 校验、导出到 `dist-netlify/`。本地复现可用 `npm run build && node scripts/netlify.mjs ../site-new`，选择尚不存在的目录。勿上传原始 `dist`。
+- 两个站点的资源路径和摘要不同。检查各平台的提交号和构建结果。构建失败时先查对应日志，再重试或推送修复。如已上线的改动有误，回退相关提交后推送 `main`。后续自动发布会覆盖手动上传的文件。
 
 ### 用已保存的观测复核当前预测
 

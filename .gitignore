@@ -12,6 +12,7 @@ playwright-report/
 local-data/
 backups/
 dist-pages/
+dist-netlify/
 .netlify/
 release-artifacts/
 /fixtures/无限升级-档位*-历史备份*.json

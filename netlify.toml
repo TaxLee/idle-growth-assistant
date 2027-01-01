@@ -1,0 +1,8 @@
+[build]
+  command = "npm run build && node scripts/netlify.mjs dist-netlify"
+  publish = "dist-netlify"
+  # Netlify skips the build when this command succeeds.
+  ignore = 'test "$BRANCH" != "main" || test "$CONTEXT" != "production"'
+
+[build.environment]
+  NODE_VERSION = "24"
