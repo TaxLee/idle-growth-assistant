@@ -4,6 +4,8 @@
 
 - 推送 `main` 后，GitHub Actions 发布项目子路径版本，Netlify 的 `idle-growth-tool` 从相同分支独立构建根路径版本。分别核对部署提交和线上入口。
 - 开发时按[改动范围](../AGENTS.md#按改动选择验证)选择快速检查、定向测试或完整回归。下方各版本记录保留当时的验收命令。
+- 本机抽查中，`npm run verify:quick` 用时约 4.4 秒，未启动浏览器。神力文件的定向测试执行了 19 项。手机导航命令只启动一个工作进程，执行一项键盘切页测试。耗时随环境而变，未测量电量。
+- 首次接入时，两处生产部署均指向 `1287522`。仅修改文档时，应用版本和资源摘要可以保持不变。核对自动发布应比较 [Actions 运行记录](https://github.com/TaxLee/idle-growth-assistant/actions/workflows/pages.yml) 和 [Netlify 生产部署](https://app.netlify.com/projects/idle-growth-tool/deploys) 中的提交号与 `git rev-parse --short origin/main`。同一提交无需再上传 ZIP。
 
 ## 2027-01-02.2 网页部署
 
