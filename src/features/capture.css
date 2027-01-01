@@ -1,0 +1,107 @@
+.capture {
+  min-width: 0;
+  padding-block: 12px;
+  overflow-wrap: anywhere;
+}
+
+.capture .capture-picker {
+  display: grid;
+  position: relative;
+  place-items: center;
+  padding: 20px 12px;
+  gap: 6px;
+  text-align: center;
+  background: var(--soft);
+  border: 1px dashed var(--accent);
+  border-radius: 12px;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.capture .capture-picker:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.capture .capture-picker input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.capture progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  accent-color: var(--accent);
+}
+
+.capture-photos,
+.capture-message {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.capture .capture-photo {
+  justify-content: flex-start;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  white-space: normal;
+  text-align: start;
+  padding: 8px;
+  gap: 12px;
+}
+
+.capture-photo img {
+  flex: none;
+  object-fit: contain;
+  background: var(--soft);
+  border-radius: 4px;
+  width: 42px;
+  height: 52px;
+}
+
+.capture-photo span {
+  min-width: 0;
+}
+
+.capture-photo[aria-expanded='true'] {
+  flex-direction: column;
+}
+
+.capture-photo[aria-expanded='true'] img {
+  width: 100%;
+  height: auto;
+}
+
+.capture-message p {
+  margin: 0;
+}
+
+.capture-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.2rem, 22%)), 1fr));
+  gap: 12px;
+}
+
+.capture-fields > label {
+  min-width: 0;
+}
+
+.capture-main {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+
+.capture-clock input {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.capture :is(button, input, select) {
+  scroll-margin-block: 72px 100px;
+}

@@ -1,0 +1,572 @@
+.calculator {
+  --calc-inset: 20px;
+  --calc-gap: 14px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.calculator.stack {
+  gap: 22px;
+}
+.calculator .title-row {
+  justify-content: space-between;
+  column-gap: 24px;
+  padding-inline-start: 4px;
+}
+.calc-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 38px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.calc-primary {
+  display: grid;
+  grid-template-columns: minmax(0, 0.458fr) minmax(0, 0.542fr);
+  align-items: start;
+  gap: 16px;
+}
+.calculator .card-body {
+  padding: 10px var(--calc-inset) 18px;
+  gap: var(--calc-gap);
+  min-width: 0;
+}
+.calc-primary > .card {
+  min-width: 0;
+}
+.calc-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.calc-pair > :is(button, .button) {
+  padding-inline: 6px;
+  min-width: 0;
+  gap: 8px;
+}
+.calc-entry,
+.calc-examples {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: var(--calc-gap);
+}
+.calc-clock,
+.calc-income {
+  display: grid;
+  align-items: end;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: 12px;
+  min-width: 0;
+}
+.calc-clock label,
+.calc-income label,
+.calc-extra label,
+.calc-entry label {
+  min-width: 0;
+}
+.calc-income {
+  grid-template-columns: minmax(0, 1fr) minmax(112px, 0.35fr);
+}
+.calculator input[type='datetime-local'] {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  display: block;
+  text-align: start;
+}
+.calc-entry .calc-clock {
+  row-gap: 5px;
+}
+.calc-clock label {
+  grid-column: 1/-1;
+}
+.calc-clock button {
+  white-space: nowrap;
+}
+.calc-extra > summary {
+  font-size: 0.9rem;
+}
+.calc-check label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.calc-extra,
+.calc-breakdown,
+.calc-battle {
+  border-top: 1px solid var(--line);
+  padding-block-start: 6px;
+}
+.calc-extra summary,
+.calc-breakdown summary,
+.calc-battle summary {
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+.calc-extra[open] > :not(summary),
+.calc-battle[open] > :not(summary) {
+  margin-block-start: 12px;
+}
+.calc-battle pre {
+  max-height: 180px;
+  white-space: pre-wrap;
+  overflow: auto;
+  font: inherit;
+  font-size: 0.875rem;
+}
+.calc-last {
+  margin-block: -2px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.calc-last-reading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+.calc-primary .card-cap label {
+  font: inherit;
+  cursor: text;
+}
+.calc-primary .card-cap button.quiet,
+.calc-last button {
+  min-height: 44px;
+  padding-inline: 5px;
+}
+.calc-empty {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+}
+.calc-empty > .card-body {
+  flex: 1;
+}
+.calc-empty .calc-start {
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  flex: 1;
+  gap: var(--calc-gap);
+}
+.calc-instruction {
+  display: flex;
+  gap: 8px;
+  align-items: start;
+  font-size: 0.95rem;
+}
+.calc-landscape {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  justify-content: center;
+  align-items: end;
+  flex: 1;
+  min-height: 128px;
+  max-height: 215px;
+}
+.calc-landscape::before {
+  content: '';
+  position: absolute;
+  inset: -24px calc(-1 * var(--calc-inset)) -8px;
+  z-index: -1;
+  pointer-events: none;
+  background: url('/ridges.jpg') center 47% / 100% 100% no-repeat;
+  mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 55%, transparent);
+}
+.calc-goal {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.calc-goal span {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.calc-goal strong {
+  font-size: 1.1rem;
+}
+.calc-goal strong,
+.calc-eta {
+  color: var(--accent);
+}
+.calc-estimates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  gap: 12px;
+}
+.calc-estimates > section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 6px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.calc-estimates h3 {
+  color: var(--muted);
+  font-weight: 550;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  margin: 0;
+}
+.calc-eta {
+  font-size: clamp(1.16rem, 1.75vw, 1.4rem);
+  font-weight: 720;
+  letter-spacing: -0.015em;
+  line-height: 1.4;
+}
+.calc-breakdown dl {
+  display: grid;
+  grid-template-columns: minmax(115px, 1fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 6px;
+  font-size: 0.92rem;
+  margin: 12px 0;
+}
+.calc-breakdown dl > div {
+  display: contents;
+}
+.calc-breakdown dt {
+  color: var(--muted);
+}
+.calc-breakdown dd {
+  text-align: end;
+  margin: 0;
+}
+.calc-example-check p {
+  margin-top: 8px;
+}
+.calc-attributes {
+  padding: 8px var(--calc-inset);
+  gap: var(--calc-gap);
+}
+.calc-attributes-row > button {
+  float: right;
+  margin-inline-start: 6px;
+  min-height: 44px;
+}
+.calc-panel > summary {
+  min-height: 44px;
+  overflow: hidden;
+  list-style-position: inside;
+}
+.calc-panel > summary span {
+  display: inline-block;
+  margin-inline-start: 6px;
+  font-weight: 500;
+}
+.calc-panel > .calc-table {
+  clear: both;
+}
+.calc-table {
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.calc-table table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.calc-table :is(td, th) {
+  padding: 5px 16px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  border: 0;
+  vertical-align: middle;
+}
+.calc-table :is(td, th) + :is(td, th) {
+  border-left: 1px solid var(--line);
+}
+.calc-table thead th {
+  background: color-mix(in srgb, var(--ink) 5%, var(--surface));
+  padding-block: 8px;
+}
+.calc-table tr {
+  border-bottom: 1px solid var(--line);
+}
+.calc-table tbody tr:last-child {
+  border-bottom: 0;
+}
+.calc-table th:first-child {
+  width: 27.5%;
+  padding-inline-start: 20px;
+}
+.calc-table tbody th {
+  font-weight: 500;
+  color: var(--ink);
+  background: transparent;
+}
+.calc-table tbody th i {
+  margin-inline-end: 14px;
+  color: color-mix(in srgb, var(--ink) 75%, var(--accent));
+}
+.calc-table input {
+  min-width: 0;
+  min-height: 32px;
+  height: 32px;
+  padding-block: 3px;
+  border-radius: 5px;
+}
+.calc-table .calc-price td {
+  font-size: 0.875rem;
+  padding-block: 6px;
+  background: color-mix(in srgb, var(--soft) 48%, var(--surface));
+}
+.calc-attribute-note {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+@media (max-width: 1010px) {
+  .calculator {
+    --calc-inset: 15px;
+    --calc-gap: 12px;
+  }
+  .calc-primary {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .calc-pair > :is(button, .button) {
+    font-size: 0.91rem;
+    gap: 6px;
+  }
+  .calc-clock {
+    gap: 8px;
+  }
+  .calc-clock button {
+    padding-inline: 10px;
+  }
+}
+@media (min-width: 841px) and (max-width: 1100px) {
+  .calc-primary .card-actions i {
+    display: none;
+  }
+}
+@media (max-width: 840px) {
+  .calculator .title-row {
+    padding-inline: 0;
+    column-gap: 12px;
+  }
+  .calculator.stack,
+  .calc-primary {
+    gap: 14px;
+  }
+  .calc-primary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .calc-landscape {
+    min-height: 125px;
+  }
+  .calc-table :is(td, th) {
+    padding-inline: 10px;
+  }
+  .calc-table th:first-child {
+    padding-inline-start: 10px;
+  }
+  .calc-table input {
+    min-height: 40px;
+  }
+}
+@media (max-width: 540px) {
+  .calculator {
+    --calc-inset: 12px;
+    --calc-gap: 10px;
+  }
+  .calculator.stack,
+  .calc-primary {
+    gap: 12px;
+  }
+  .calculator .card-body {
+    padding-block: 8px 14px;
+  }
+  .calc-jump {
+    font-size: 0.88rem;
+  }
+  .calc-pair {
+    gap: 7px;
+  }
+  .calc-pair > :is(button, .button) {
+    padding-inline: 4px;
+    font-size: 0.9rem;
+    gap: 5px;
+  }
+  .calc-empty .calc-start {
+    gap: 6px;
+  }
+  .calc-landscape {
+    min-height: 108px;
+  }
+  .calc-instruction {
+    font-size: 0.9rem;
+  }
+  .calc-entry :is(input:not([type='checkbox']), button),
+  .calc-clock :is(input, button),
+  .calc-extra :is(input, select),
+  .calc-table input {
+    min-height: 44px;
+  }
+  .calc-entry input[type='datetime-local'] {
+    padding-inline: 6px;
+  }
+
+  .calc-table :is(td, th) {
+    padding: 4px;
+  }
+  .calc-table thead th {
+    padding-inline: 8px;
+  }
+  .calc-table tbody th i {
+    display: none;
+  }
+  .calc-table th:first-child {
+    width: 30%;
+    padding-inline: 7px;
+  }
+  .calc-table th {
+    text-wrap: balance;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    white-space: normal;
+  }
+  .calc-table input {
+    font-size: 1rem;
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 390px) {
+  .calc-primary .card-cap h2 i {
+    display: none;
+  }
+  .calc-pair > :is(button, .button) {
+    font-size: 0.835rem;
+  }
+  .calc-pair > :is(button, .button) i {
+    display: none;
+  }
+}
+@media (max-width: 350px) {
+  .calculator .title-row {
+    column-gap: 7px;
+  }
+  .calculator .calc-jump i {
+    display: none;
+  }
+  .calculator .card-actions button.small {
+    font-size: 0.8rem;
+    gap: 4px;
+    padding-inline: 6px;
+  }
+  .calculator .calc-attributes-row > button i {
+    display: none;
+  }
+  .calc-instruction {
+    font-size: 0.86rem;
+  }
+}
+
+.calc-target {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.calc-input {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+}
+.calc-input:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.calc-input button,
+.calc-input input {
+  min-height: 44px;
+}
+.calc-panel summary,
+.calc-author summary {
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+.calc-panel[open] > :not(summary),
+.calc-author details[open] > :not(summary) {
+  margin-block-start: 12px;
+}
+.calc-change {
+  color: var(--muted);
+}
+.calc-add-income {
+  align-self: flex-start;
+}
+@media (max-width: 540px) {
+  .calc-primary .card-cap {
+    padding: 5px 12px 0;
+    gap: 6px;
+  }
+  .calc-primary > .card > .card-body {
+    padding-block: 3px 10px;
+  }
+  .calc-observation .card-actions {
+    gap: 4px;
+  }
+  .calc-observation .card-actions button {
+    padding-inline: 8px;
+    min-height: 42px;
+  }
+  .calc-primary .card-actions i {
+    display: none;
+  }
+  .calc-clock {
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+  .calc-clock button span {
+    display: none;
+  }
+  .calc-clock button {
+    font-size: 1.15rem;
+  }
+  .calc-input button {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 350px) {
+  .calc-input button i {
+    display: none;
+  }
+  .calc-observation .card-actions button {
+    font-size: 0.81rem;
+    padding-inline: 6px;
+  }
+}
+
+@media (max-width: 350px) {
+  .calc-entry .calc-clock {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    row-gap: 3px;
+  }
+  .calc-clock label {
+    grid-column: 1;
+  }
+  .calc-clock input {
+    grid-column: 1/-1;
+  }
+  .calc-clock button {
+    grid-area: 1/2;
+    font-size: 0.86rem;
+    padding-inline: 6px;
+  }
+  .calc-clock button span {
+    display: inline;
+  }
+  .calc-clock button i {
+    display: none;
+  }
+}

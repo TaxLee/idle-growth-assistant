@@ -1,0 +1,130 @@
+{
+  "publication": {
+    "launcher": "2026-12-30.2",
+    "release": "858b01fbf94eafbaa39a6deea1e6ee13a1d4d798252572de7202d683b9661440",
+    "sha256": "164550f32c2243943a68fce4eec3c3f2e3bc96d8cb2930a17e9fa35e4958df62",
+    "files": 59,
+    "baseBytes": 2596435,
+    "recognitionBytes": 10378296
+  },
+  "runtime": {
+    "node": "v24.24.0",
+    "npm": "11.6.2",
+    "platform": "macOS arm64",
+    "lockFileSha256": "01a9ac94aba081ec87a69bb833265a09da9ebd38795ba17d4dfd648b30c2bbbe"
+  },
+  "checks": {
+    "typecheck": true,
+    "lint": true,
+    "format": true,
+    "map": true,
+    "productionBuild": true,
+    "publicationVerified": true,
+    "node": 28,
+    "vitest": 1286,
+    "vitestFiles": 109,
+    "playwright": {
+      "chromium": 66,
+      "mobile": 66,
+      "mobile-webkit": 66,
+      "webkit": 66
+    },
+    "total": 1578,
+    "skipped": 0,
+    "originalInteropEnabled": true,
+    "ocrCasesEnabled": true
+  },
+  "versionUpgrades": [
+    {
+      "engine": "chromium",
+      "from": "8910f04abe22e068efd770d9bdf6c10f0e7dc038972fafa81d45f2d428db1f95",
+      "to": "858b01fbf94eafbaa39a6deea1e6ee13a1d4d798252572de7202d683b9661440",
+      "offlineUpgrade": true,
+      "oldLazyRouteWhileUpdated": true,
+      "originalExportUnchanged": true,
+      "preservedGoal": true,
+      "crossTabAppend": true,
+      "offlineReread": true,
+      "errors": [],
+      "externalHosts": 0
+    },
+    {
+      "engine": "webkit",
+      "from": "8910f04abe22e068efd770d9bdf6c10f0e7dc038972fafa81d45f2d428db1f95",
+      "to": "858b01fbf94eafbaa39a6deea1e6ee13a1d4d798252572de7202d683b9661440",
+      "offlineUpgrade": true,
+      "oldLazyRouteWhileUpdated": true,
+      "originalExportUnchanged": true,
+      "preservedGoal": true,
+      "crossTabAppend": true,
+      "offlineReread": true,
+      "errors": [],
+      "externalHosts": 0
+    }
+  ],
+  "reference": {
+    "version": "2026-12-29.2",
+    "nonIgnoredFiles": 594,
+    "node": 55,
+    "vitest": 772,
+    "chromium": 330,
+    "webkit": 326,
+    "total": 1483,
+    "skipped": 34,
+    "syntheticV14Roundtrips": 93,
+    "priorReleaseReceipts": 2,
+    "denseV14Files": 2,
+    "preservedV14WeightCase": true
+  },
+  "additionalRegressionProbes": {
+    "headerBeforePx": 26,
+    "headerAfterPx": 0,
+    "mobileScheduleShiftBeforePx": {
+      "chromium": -373,
+      "webkit": -352
+    },
+    "mobileScheduleShiftAfterPx": 0,
+    "offlinePlanPasses": {
+      "mobile-webkit": 16,
+      "webkit": 16
+    },
+    "mobileWebKitScheduleToSettings": {
+      "within900ms": 160,
+      "missed": 0
+    }
+  },
+  "threeSlotRollback": [
+    {
+      "engine": "chromium",
+      "prior": "8910f04abe22e068efd770d9bdf6c10f0e7dc038972fafa81d45f2d428db1f95",
+      "current": "858b01fbf94eafbaa39a6deea1e6ee13a1d4d798252572de7202d683b9661440",
+      "allThreeSlots": true,
+      "goals": true,
+      "revisions": true,
+      "priorToCurrent": true,
+      "currentToPrior": true,
+      "repeatedUpgrade": true,
+      "preservedNewRecord": true,
+      "offlineReload": true,
+      "originalExportsMatched": true,
+      "errors": [],
+      "externalHosts": 0
+    },
+    {
+      "engine": "webkit",
+      "prior": "8910f04abe22e068efd770d9bdf6c10f0e7dc038972fafa81d45f2d428db1f95",
+      "current": "858b01fbf94eafbaa39a6deea1e6ee13a1d4d798252572de7202d683b9661440",
+      "allThreeSlots": true,
+      "goals": true,
+      "revisions": true,
+      "priorToCurrent": true,
+      "currentToPrior": true,
+      "repeatedUpgrade": true,
+      "preservedNewRecord": true,
+      "offlineReload": true,
+      "originalExportsMatched": true,
+      "errors": [],
+      "externalHosts": 0
+    }
+  ]
+}

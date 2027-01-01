@@ -1,0 +1,56 @@
+{
+  "publication": {
+    "launcher": "2026-12-30.1",
+    "release": "8910f04abe22e068efd770d9bdf6c10f0e7dc038972fafa81d45f2d428db1f95",
+    "sha256": "8d5b07d7bd14517b5f23223dd3e043e294198841274874c6b32a2f4534d2c626",
+    "files": 59,
+    "baseBytes": 2520268,
+    "recognitionBytes": 10378296
+  },
+  "runtime": {
+    "node": "v24.24.0",
+    "npm": "11.6.2",
+    "platform": "macOS arm64",
+    "lockFileSha256": "01a9ac94aba081ec87a69bb833265a09da9ebd38795ba17d4dfd648b30c2bbbe"
+  },
+  "checks": {
+    "typecheck": true,
+    "lint": true,
+    "format": true,
+    "map": true,
+    "productionBuild": true,
+    "publicationVerified": true,
+    "node": 23,
+    "vitest": 957,
+    "playwright": {
+      "chromium": 47,
+      "mobile": 47,
+      "mobile-webkit": 47,
+      "webkit": 47
+    },
+    "total": 1168,
+    "skipped": 0,
+    "originalInteropEnabled": true,
+    "ocrCasesEnabled": true
+  },
+  "launcherSmokeTest": {
+    "origin": "http://127.0.0.1:5183",
+    "release": "8910f04abe22e068efd770d9bdf6c10f0e7dc038972fafa81d45f2d428db1f95",
+    "launches": 2,
+    "activePreviewReused": false,
+    "retained": 1,
+    "goal": "130",
+    "offlineExport": true
+  },
+  "reference": {
+    "version": "2026-12-29.2",
+    "nonIgnoredFiles": 594,
+    "node": 55,
+    "vitest": 772,
+    "chromium": 330,
+    "webkit": 326,
+    "total": 1483,
+    "skipped": 34,
+    "syntheticV14Roundtrips": 84
+  }
+}

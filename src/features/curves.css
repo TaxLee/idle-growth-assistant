@@ -1,0 +1,383 @@
+.curves {
+  container-type: inline-size;
+  scroll-margin-block-start: 12px;
+}
+.curves:focus {
+  outline: 0;
+}
+.curves-main > .card-body {
+  gap: 10px;
+}
+.curves-toolbar .curves-tabs {
+  flex: 1 1 280px;
+}
+.curves-range {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 14px;
+}
+.curves-scope {
+  display: inline-flex;
+  flex-wrap: wrap;
+  background: var(--soft);
+  padding: 3px;
+  gap: 2px;
+  border-radius: 10px;
+}
+.curves-scope button {
+  min-height: 38px;
+  padding: 5px 10px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.curves-scope button[aria-pressed='true']:not(:hover) {
+  color: var(--accent);
+  background: var(--surface);
+  border-color: var(--line);
+  box-shadow: none;
+  font-weight: 650;
+}
+.ov-curve-period summary {
+  min-height: 42px;
+  padding: 6px 0;
+  font-size: 0.92rem;
+  color: var(--accent);
+}
+.ov-curve-period[open] {
+  flex-basis: 100%;
+}
+.curves-note {
+  gap: 2px 8px;
+  line-height: 1.5;
+}
+.curves-note a {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+}
+.curves-key::before {
+  content: '';
+  display: inline-block;
+  width: 20px;
+  margin-right: 6px;
+  border-top: 2px dashed #976214;
+  vertical-align: middle;
+}
+.curves-meta h3 {
+  font-size: 1rem;
+}
+.curves-meta h3 .muted {
+  font-weight: 500;
+  font-size: 0.93em;
+}
+@container (max-width:900px) {
+  .curves-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+  }
+  .curves-toolbar .curves-tabs {
+    flex: none;
+  }
+  .ov-curve-period .ov-horizons {
+    max-width: 520px;
+  }
+}
+@container (max-width:620px) {
+  .ov-curve-period .ov-horizons {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .curves-main > .card-body {
+    gap: 7px;
+  }
+  .curves-range {
+    gap: 4px 8px;
+  }
+  .curves-scope button {
+    padding-inline: 8px;
+  }
+}
+.curves-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  max-width: 450px;
+}
+.curves-tabs button {
+  padding-inline: 6px;
+}
+.curves-plots {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.curves-plot {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.curves-plot + .curves-plot {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.curves-plot .between {
+  gap: 7px;
+}
+.curves-check {
+  min-height: 40px;
+  color: var(--ink);
+  font-size: 0.92rem;
+}
+.curves-chart {
+  display: grid;
+  gap: 10px;
+}
+.curves-interactive {
+  position: relative;
+  cursor: crosshair;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  border-radius: 6px;
+}
+.curves-image {
+  height: clamp(230px, 36cqi, 305px);
+  width: 100%;
+}
+.curves-graphic {
+  height: 100%;
+}
+.curves-canvas {
+  pointer-events: none;
+  height: 100%;
+  width: 100%;
+}
+.curves-tip {
+  display: grid;
+  gap: 2px;
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 0 7px 7px 0;
+  padding: 7px 11px;
+  background: var(--soft);
+  font-size: 0.9rem;
+}
+.curves-empty {
+  min-height: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--soft);
+  border-radius: 10px;
+  padding: 16px;
+}
+.curves-tools,
+.curves-pager,
+.curves-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.curves-tools {
+  justify-content: space-between;
+}
+.curves-pager {
+  font-size: 0.9rem;
+}
+.curves-pager button {
+  min-width: 36px;
+  color: var(--accent);
+}
+.curves-legend {
+  gap: 6px;
+}
+.curves-legend button[aria-pressed='false'] {
+  color: var(--muted);
+  text-decoration: line-through;
+  border-style: dashed;
+}
+.curves-legend button[aria-pressed='false'] .curves-swatch {
+  opacity: 0.42;
+}
+.curves-swatch {
+  width: 21px;
+  height: 0;
+  border-top-width: 2px;
+  display: inline-flex;
+  position: relative;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+.curves-swatch::after {
+  content: '';
+  position: absolute;
+  left: calc(50% - 4px);
+  top: -5px;
+  width: 8px;
+  height: 8px;
+  background-color: currentColor;
+}
+.curves-circle::after {
+  border-radius: 50%;
+}
+.curves-diamond::after {
+  transform: rotate(45deg);
+}
+.curves-triangle::after {
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.curves-details {
+  border-top: 1px solid var(--line);
+  padding-top: 7px;
+}
+.curves-details .curves-pager {
+  margin-block: 10px;
+}
+.curves-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 10px 14px;
+  list-style: none;
+  padding: 0;
+}
+.curves-list li {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  min-width: 0;
+  border-radius: 8px;
+  padding: 10px;
+  background: var(--soft);
+}
+.curves-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.5fr;
+  align-items: end;
+  gap: 12px;
+}
+.curves-controls input[type='range'] {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent);
+  height: 42px;
+}
+.curves-picker {
+  display: grid;
+  gap: 14px;
+}
+.curves-picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  gap: 6px;
+}
+.curves-picks label {
+  padding: 7px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.curves-picks label:has(input:checked) {
+  background: var(--soft);
+}
+.curves-table {
+  table-layout: fixed;
+}
+.curves-table caption {
+  font-weight: 620;
+  text-align: left;
+  padding: 11px 10px;
+}
+.curves-table th,
+.curves-table td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.curves-table th:not(:first-child),
+.curves-table td {
+  text-align: right;
+}
+.curves-table tbody th {
+  background: var(--surface);
+}
+.curves-table th small {
+  color: var(--muted);
+  font-weight: 440;
+}
+.curves-picks small,
+.curves-table small {
+  display: block;
+}
+.curves-table .curves-swatch {
+  margin-right: 8px;
+}
+.curves-table tbody tr:last-child th {
+  border-bottom: none;
+}
+@container (width >= 1000px) {
+  .curves-triple {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+    align-items: start;
+  }
+  .curves-triple .curves-plot:not(:last-child) {
+    padding-right: 18px;
+  }
+  .curves-triple .curves-plot + .curves-plot {
+    padding: 0 18px;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+  .curves-triple .curves-plot:last-child {
+    padding-right: 0;
+  }
+  .curves-triple .curves-image {
+    height: 241px;
+  }
+}
+@container (width < 670px) {
+  .curves-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .curves-controls input[type='range'] {
+    grid-column: 1 / -1;
+  }
+  .curves-table {
+    font-size: 0.88rem;
+  }
+  .curves-table :is(th, td) {
+    padding: 10px 6px;
+  }
+  .curves-table :is(th, td) small {
+    font-size: 0.8rem;
+  }
+  .curves-table .curves-swatch {
+    display: none;
+  }
+  .curves-table th:first-child {
+    width: 24%;
+  }
+  .curves-table th:last-child {
+    width: 28%;
+  }
+}
+@container (width < 390px) {
+  .curves-compare .card-body {
+    padding-inline: 10px;
+  }
+  .curves-table :is(th, td) {
+    padding-inline: 4px;
+  }
+  .curves-table th:first-child {
+    width: 23%;
+  }
+  .curves-controls label {
+    font-size: 0.86rem;
+  }
+  .curves-tabs {
+    gap: 5px;
+  }
+}

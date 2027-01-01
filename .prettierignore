@@ -1,16 +1,15 @@
-# Keep the supplied specifications and source material byte-for-byte.
-AGENTS.md
-docs/PROMPT_INIT.md
-docs/PRD.md
-docs/PREDICTION_SPEC.md
-design/
-fixtures/
+node_modules
+dist
+test-results
+playwright-report
+coverage
 package-lock.json
-dist/
-coverage/
-playwright-report/
-test-results/
-
-# Serialized by the backtest scripts for byte-for-byte comparison.
-docs/backtest/summary.json
-docs/backtest/candidate-windows.json
+public
+fixtures
+src/model-data
+docs/map/FILES.md
+dist-pages
+.netlify
+release-artifacts
+backups
+local-data

@@ -1,0 +1,114 @@
+.transfer-inputs {
+  display: grid;
+  grid-template-columns: minmax(80px, 1fr) minmax(0, 2fr) minmax(0, 3fr);
+  gap: 12px;
+}
+.transfer-inputs label,
+.transfer-review label,
+.transfer-file input {
+  min-width: 0;
+}
+.transfer textarea,
+.transfer-template pre,
+.transfer-review code {
+  font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  line-height: 1.65;
+}
+.transfer textarea {
+  resize: vertical;
+  min-height: 110px;
+}
+.transfer-template pre,
+.transfer-review code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.transfer-template pre {
+  margin: 0;
+  padding: 12px;
+  background: var(--soft);
+  border-radius: 10px;
+}
+.transfer-review,
+.transfer-export {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  overflow-wrap: anywhere;
+}
+.transfer-review h3 {
+  scroll-margin-top: 96px;
+}
+.transfer-review code {
+  display: block;
+}
+.transfer-issues {
+  border-left: 3px solid var(--danger);
+  padding-inline: 12px;
+}
+.transfer-list {
+  list-style: none;
+  padding: 0;
+  margin-block: 4px;
+}
+.transfer-list li {
+  padding-block: 8px;
+}
+.transfer-list li + li {
+  border-top: 1px solid var(--line);
+}
+.transfer .transfer-check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.transfer .transfer-check input {
+  width: 18px;
+  height: 18px;
+  min-height: auto;
+  flex: none;
+}
+.transfer-export {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+@media (max-width: 740px) {
+  .transfer-inputs {
+    grid-template-columns: minmax(84px, 1fr) minmax(0, 2fr);
+  }
+  .transfer-file {
+    grid-column: 1/-1;
+  }
+}
+.transfer-picker {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+.transfer-picker .button {
+  justify-content: flex-start;
+  min-width: 0;
+}
+.transfer-picker .button span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.transfer-picker input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.transfer-picker:focus-within .button {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.transfer-picker:hover .button {
+  background-color: var(--soft);
+}

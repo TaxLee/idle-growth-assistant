@@ -1,0 +1,99 @@
+{
+  "version": "2026-12-12.1",
+  "cutoff": 1796174820000,
+  "sourceSha256": "ebdfc245bb00d9a1002f369d1861acfb4f1373444fdf473a3a6d2f45c3ee837e",
+  "blocks": [
+    {
+      "name": "A",
+      "realm": null,
+      "pieces": [
+        {
+          "minLevel": 523400,
+          "maxLevel": 2949321,
+          "hoursPerAa": 4.342537365191963
+        },
+        {
+          "minLevel": 2949321,
+          "maxLevel": 4035730,
+          "hoursPerAa": 3.386911582577291
+        }
+      ]
+    },
+    {
+      "name": "B",
+      "realm": null,
+      "pieces": [
+        {
+          "minLevel": 1024444,
+          "maxLevel": 3361555,
+          "hoursPerAa": 0.9402069775147726
+        },
+        {
+          "minLevel": 3361555,
+          "maxLevel": 4967580,
+          "hoursPerAa": 0.7517438312487494
+        }
+      ]
+    },
+    {
+      "name": "B",
+      "realm": null,
+      "pieces": [
+        {
+          "minLevel": 5832532,
+          "maxLevel": 5979655,
+          "hoursPerAa": 0.8594969346492006
+        }
+      ]
+    },
+    {
+      "name": "C",
+      "realm": "遗忘 IV",
+      "pieces": [
+        {
+          "minLevel": 5339898,
+          "maxLevel": 7369460,
+          "hoursPerAa": 0.09258475618753954
+        },
+        {
+          "minLevel": 7369460,
+          "maxLevel": 9665852,
+          "hoursPerAa": 0.08596314665080829
+        }
+      ]
+    },
+    {
+      "name": "C",
+      "realm": "遗忘 IV",
+      "pieces": [
+        {
+          "minLevel": 10767270,
+          "maxLevel": 11401350,
+          "hoursPerAa": 0.08284261970949933
+        }
+      ]
+    },
+    {
+      "name": "C",
+      "realm": "遗忘 IV",
+      "pieces": [
+        {
+          "minLevel": 12410222,
+          "maxLevel": 12552000,
+          "hoursPerAa": 0.07269513223654474
+        }
+      ]
+    },
+    {
+      "name": "C",
+      "realm": "遗忘 IV",
+      "pieces": [
+        {
+          "minLevel": 13233830,
+          "maxLevel": 14050777,
+          "hoursPerAa": 0.07101084755210596
+        }
+      ]
+    }
+  ]
+}

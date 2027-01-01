@@ -1,32 +1,14 @@
 {
-  "id": "/",
-  "name": "无限升级·成长助手",
-  "short_name": "成长助手",
-  "description": "在本机记录等级、查看成长曲线并推算目标。",
+  "id": "/calculator",
+  "name": "无限升级·成长助手 新版",
+  "short_name": "成长助手 新版",
+  "description": "本机记录成长，复核神力、属性和时间。",
   "lang": "zh-CN",
-  "start_url": "/calculator",
-  "scope": "/",
-  "display": "standalone",
-  "background_color": "#eff3fa",
-  "theme_color": "#eff3fa",
-  "icons": [
-    {
-      "src": "/icons/growth-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/icons/growth-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/icons/growth-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
-    }
+  "start_url": "/calculator", "display": "standalone", "scope": "/",
+  "theme_color": "#f2f6ff", "background_color": "#f2f6ff",
+  "icons":[
+    {"src":"/icon-192.png","type":"image/png","sizes":"192x192"},
+    {"src":"/icon-512.png","type":"image/png","sizes":"512x512","purpose":"any maskable"},
+    {"src":"/icon.svg","type":"image/svg+xml","sizes":"any"}
   ]
 }

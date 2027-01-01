@@ -1,0 +1,273 @@
+.guide-layout,
+.guide-detail {
+  width: min(100%, 52rem);
+  margin-inline: auto;
+}
+
+.guide-search.stack,
+.guide-suggestions.row {
+  gap: 8px;
+}
+.guide-search {
+  margin-bottom: 10px;
+}
+.guide-fields {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) 8rem;
+}
+.guide-fields label {
+  min-width: 0;
+}
+.guide-suggestions button,
+.guide-count button {
+  padding-inline: 12px;
+  min-height: 40px;
+}
+.guide-list > p {
+  padding: 16px;
+}
+.guide-item + .guide-item {
+  border-top: 1px solid var(--line);
+}
+.guide-item > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+  padding: 12px 14px;
+  min-height: 48px;
+  color: var(--ink);
+  line-height: 1.5;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.guide-item > summary::-webkit-details-marker {
+  display: none;
+}
+
+.guide-item > summary:hover,
+.guide-item[open] > summary {
+  color: var(--accent);
+}
+
+.guide-item[open] > summary > :last-child {
+  transform: rotate(180deg);
+}
+
+.guide-item[open] > summary {
+  margin-bottom: 0;
+}
+
+.guide-text {
+  line-height: 1.85;
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  padding-bottom: 10px;
+}
+
+.guide-item .guide-text {
+  padding: 0 14px 16px;
+}
+
+.guide-detail > .button {
+  align-self: flex-start;
+  justify-self: start;
+}
+
+@media (max-width: 30em) {
+  .guide-item > summary {
+    font-size: 0.9375rem;
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 19em) {
+  .guide-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Keep navigation visible while the example table scrolls. */
+.tutorial-frame {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  max-height: max(180px, calc(100vh - 184px));
+  max-height: max(180px, calc(100dvh - 184px - env(safe-area-inset-bottom)));
+}
+
+.tutorial-head,
+.tutorial-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  gap: 10px;
+}
+
+.tutorial-head select {
+  max-width: 12em;
+  min-width: 0;
+  flex: 1;
+}
+
+.tutorial-head .quiet {
+  flex: none;
+}
+
+.tutorial-foot {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.tutorial-foot > button {
+  min-height: 44px;
+  flex: 1;
+  padding-inline: 9px;
+}
+
+.tutorial-foot > button:first-child:not(.primary) {
+  flex: none;
+  min-width: 29%;
+}
+
+.tutorial-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  padding-inline: 3px 5px;
+  padding-block: 3px;
+  line-height: 1.75;
+}
+
+.tutorial-body[role='region'] {
+  flex: 1;
+}
+
+.tutorial-frame:has(.tutorial-body[role='region']) {
+  height: 428px;
+}
+
+.tutorial-body h3 {
+  font-size: 1.12rem;
+  line-height: 1.55;
+}
+
+.tutorial-example {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.tutorial-example strong {
+  color: var(--accent);
+}
+
+.tutorial-reading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 8px;
+}
+
+.tutorial-reading > span:last-child {
+  margin-inline-start: auto;
+}
+
+.tutorial-example details {
+  min-width: 0;
+  margin-top: 8px;
+}
+
+.tutorial-example table {
+  width: 100%;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.tutorial-example :is(td, th) {
+  padding: 5px 7px;
+  text-align: right;
+}
+
+.tutorial-example caption {
+  color: var(--muted);
+  padding-block: 8px;
+}
+
+.tutorial-bar {
+  display: grid;
+  grid-template-columns: auto minmax(12px, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.92rem;
+}
+
+.tutorial-bar strong {
+  text-align: right;
+  min-width: 7em;
+}
+
+.tutorial-bar > span[aria-hidden] {
+  background: var(--line);
+  border-radius: 10px;
+}
+
+.tutorial-bar > span > span {
+  display: block;
+  height: 9px;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+@media (max-width: 420px), (max-height: 600px) {
+  .tutorial-frame,
+  .tutorial-body {
+    gap: 10px;
+  }
+
+  .tutorial-body {
+    font-size: 0.9375rem;
+    line-height: 1.65;
+  }
+
+  .tutorial-example {
+    padding: 10px;
+  }
+
+  .tutorial-head select {
+    max-width: 10em;
+  }
+
+  .tutorial-foot {
+    padding-top: 9px;
+  }
+}
+
+@media (max-height: 480px) {
+  .tutorial-frame {
+    max-height: none;
+  }
+  .tutorial-frame:has(.tutorial-body[role='region']) {
+    height: auto;
+  }
+  .tutorial-foot {
+    position: sticky;
+    bottom: 0;
+    background: var(--surface);
+  }
+}

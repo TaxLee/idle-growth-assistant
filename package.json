@@ -1,25 +1,35 @@
 {
   "name": "idle-growth-assistant",
-  "private": true,
   "version": "0.0.0",
+  "private": true,
   "type": "module",
-  "engines": {
-    "node": "^24.15.0",
-    "npm": ">=11"
-  },
   "scripts": {
-    "dev": "vite --port 5174",
-    "build": "tsc -b && node scripts/build.mjs",
-    "preview": "vite preview",
-    "typecheck": "tsc -b",
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings=0",
     "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "test": "vitest run",
+    "test": "node --test scripts/*.test.mjs && vitest run",
+    "build": "vite build && node scripts/offline.mjs",
+    "build:pages": "vite build --base=/idle-growth-assistant/ --outDir=dist-pages && node scripts/offline.mjs --pages && node scripts/pages.mjs --pages",
+    "preview": "vite preview",
     "test:e2e": "playwright test",
-    "train:prior": "node scripts/train-author-prior.mjs",
+    "verify": "npm run typecheck && npm run lint && npm run format:check && npm run check:map && npm test && npm run build && npm run check:release && npm run test:e2e --",
+    "start": "node scripts/launch.mjs",
+    "format:check": "prettier --check .",
+    "check:map": "node scripts/map.mjs --check",
+    "update:map": "node scripts/map.mjs",
+    "check:release": "node scripts/check-release.mjs",
+    "train:prior": "node scripts/train-prior.mjs",
     "backtest": "node scripts/backtest.mjs",
-    "backtest:windows": "node scripts/score-windows.mjs"
+    "backtest:eta": "node scripts/backtest.mjs --eta",
+    "backtest:live": "node scripts/backtest-live.mjs",
+    "backtest:windows": "node scripts/backtest.mjs --windows",
+    "benchmark:mobile": "node scripts/benchmark-mobile.mjs",
+    "benchmark:receipts": "node scripts/benchmark-receipts.mjs",
+    "verify:pages": "npm run build:pages && node scripts/check-pages.mjs",
+    "verify:launch": "node scripts/check-launch.mjs",
+    "verify:upgrade": "node scripts/check-upgrade.mjs",
+    "verify:backup": "node scripts/check-backup.mjs"
   },
   "dependencies": {
     "@tesseract.js-data/chi_sim": "^1.0.0",
@@ -55,5 +65,9 @@
     "typescript-eslint": "^8.72.1",
     "vite": "^8.3.7",
     "vitest": "^5.1.0"
+  },
+  "engines": {
+    "node": "^24.15.0",
+    "npm": ">=11"
   }
 }

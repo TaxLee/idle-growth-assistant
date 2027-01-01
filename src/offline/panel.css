@@ -1,0 +1,31 @@
+.offline-notice {
+  position: sticky;
+  top: var(--mast-height);
+  z-index: 29;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px max(32px, (100% - var(--max)) / 2);
+  border-bottom: 1px solid var(--line);
+  background: #e4eeff;
+  color: #203b68;
+  overflow-wrap: anywhere;
+}
+html:has(.offline-notice) {
+  scroll-padding-top: calc(var(--mast-height) + 96px);
+}
+@media (max-width: 890px) {
+  .offline-notice {
+    padding-inline: 12px;
+    font-size: 0.925rem;
+  }
+}
+@media (max-height: 500px) {
+  .offline-notice {
+    position: static;
+  }
+  html:has(.offline-notice) {
+    scroll-padding-top: 14px;
+  }
+}

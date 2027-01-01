@@ -1,0 +1,124 @@
+.validation {
+  container-type: inline-size;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.validation .validation-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-inline: 0;
+  width: 100%;
+  text-align: left;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.validation .validation-toggle .bi:last-child {
+  margin-inline-start: auto;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.validation .validation-toggle .bi:first-child:not(:last-child) {
+  color: var(--accent);
+}
+
+.validation .validation-part {
+  border-top: 1px solid var(--line);
+  padding-block-start: 6px;
+}
+
+.validation .validation-part > div > .stack {
+  padding-block: 12px 4px;
+}
+
+.validation .validation-controls,
+.validation .validation-filters,
+.validation .validation-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.validation .validation-filters {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.validation .validation-step,
+.validation .validation-step label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.validation .validation-step input {
+  width: 5rem;
+  text-align: center;
+  padding: 4px;
+}
+
+.validation .validation-table {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.validation .validation-table table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+  font-size: 0.875rem;
+}
+
+.validation .validation-table :is(th, td) {
+  text-align: right;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.validation .validation-table thead th {
+  color: var(--muted);
+  background: var(--soft);
+}
+
+.validation .validation-table tr > :first-child {
+  text-align: left;
+}
+
+@container (min-width: 480px) {
+  .validation .validation-controls {
+    grid-template-columns: minmax(120px, 1fr) minmax(0, 2fr);
+    gap: 20px;
+  }
+}
+
+@container (max-width: 420px) {
+  .validation .validation-table :is(th, td) {
+    padding-inline: 4px;
+  }
+}
+
+@container (max-width: 345px) {
+  .validation .validation-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.validation .validation-step [role='alert'] {
+  flex-basis: 100%;
+}
+
+.validation .validation-table tr > th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+}
+
+.validation .validation-table tbody th {
+  background: var(--surface);
+}

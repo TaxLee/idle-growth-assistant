@@ -1,0 +1,237 @@
+{
+  "reference": "2026-12-29.2",
+  "release": "2026-12-30.1",
+  "byteIdenticalFiles": {
+    "backtest/origins.csv": {
+      "bytes": 2753280,
+      "sha256": "4641d1d9b9d00f77f2e2db5c58df51c5a050adb2da11e11fed8f9e8fca6bb2cb",
+      "rows": 9548
+    },
+    "eta/history.csv": {
+      "bytes": 1749588,
+      "sha256": "72fc23020bb56ab3360a28a194a6785845fd3288bef347155308ef5331ab68c2",
+      "rows": 5115
+    },
+    "eta/history.json": {
+      "bytes": 3801815,
+      "sha256": "27703d533ed212289f96f239491dc12c5d83434ddc5a640f4f7203de668861c6"
+    },
+    "eta/inversion.json": {
+      "bytes": 26767,
+      "sha256": "120c4ceff2b79d54d5c96c2520598760a763308a57858095a2fdf3498f0e2b95"
+    },
+    "eta/synthetic.json": {
+      "bytes": 1719416,
+      "sha256": "ebc26155bc02d0d9b4a247dd70d980470e14efd986d22e3b5142d58be8d11608"
+    },
+    "windows.jsonl": {
+      "bytes": 862559,
+      "sha256": "a0e4b5bcbad7cb27f921fce2bab9ad4dcbbd868147faa71523ef75e1ff845ec9",
+      "rows": 1340
+    }
+  },
+  "matchedResults": {
+    "backtest/summary.json": {
+      "zone": "Asia/Shanghai",
+      "asOf": 1796869320000,
+      "observations": 341,
+      "cycles": 17,
+      "sourceSha256": "ebdfc245bb00d9a1002f369d1861acfb4f1373444fdf473a3a6d2f45c3ee837e",
+      "matchingFields": ["summary", "policy", "settings"],
+      "matchingGroups": 28
+    },
+    "eta/summary.json": {
+      "zone": "Asia/Shanghai",
+      "asOf": 1796869320000,
+      "observations": 341,
+      "cycles": 17,
+      "sourceSha256": "ebdfc245bb00d9a1002f369d1861acfb4f1373444fdf473a3a6d2f45c3ee837e",
+      "matchingFields": ["summary", "baseline", "heldLevels", "consistency", "synthetic"],
+      "matchingGroups": 12
+    },
+    "windows.json": {
+      "zone": "Asia/Shanghai",
+      "asOf": 1796695320000,
+      "observations": 335,
+      "cycles": 17,
+      "sourceSha256": "ebdfc245bb00d9a1002f369d1861acfb4f1373444fdf473a3a6d2f45c3ee837e",
+      "matchingFields": ["groups", "policy"],
+      "matchingGroups": 6
+    }
+  },
+  "eta": {
+    "all": [
+      {
+        "model": "M0",
+        "total": 1023,
+        "outputs": 963,
+        "count": 437,
+        "outputRate": 0.9413489736070382,
+        "scoreRate": 0.42717497556207235,
+        "missingWithFollowup": 45,
+        "origins": 238,
+        "intervals": 63,
+        "rounds": 17,
+        "maeMs": 29653897.5812357,
+        "medianMs": 5153967,
+        "maxMs": 404107382,
+        "intervalMaeMs": 29769082.687356323,
+        "roundMaeMs": 20074269.565987974,
+        "early": 29,
+        "late": 408,
+        "inBracket": 260,
+        "inBracketRate": 0.5949656750572082,
+        "outsideMs": 23447404.970251717,
+        "reasons": {
+          "缺少正增长": 60,
+          "神力插值": 437,
+          "转生、环境变化或下降": 420,
+          "间隔为零或超过 24 小时": 106
+        }
+      },
+      {
+        "model": "M1",
+        "total": 1023,
+        "outputs": 1005,
+        "count": 473,
+        "outputRate": 0.9824046920821115,
+        "scoreRate": 0.46236559139784944,
+        "missingWithFollowup": 9,
+        "origins": 251,
+        "intervals": 73,
+        "rounds": 17,
+        "maeMs": 37627107.773784354,
+        "medianMs": 5454039,
+        "maxMs": 1029994036,
+        "intervalMaeMs": 37609536.25365497,
+        "roundMaeMs": 39150626.72719201,
+        "early": 29,
+        "late": 444,
+        "inBracket": 279,
+        "inBracketRate": 0.5898520084566596,
+        "outsideMs": 30782346.625792813,
+        "reasons": {
+          "有效测速不足": 12,
+          "神力插值": 473,
+          "转生、环境变化或下降": 420,
+          "间隔为零或超过 24 小时": 112,
+          "当前环境不可用": 6
+        }
+      },
+      {
+        "model": "M2",
+        "total": 1023,
+        "outputs": 1005,
+        "count": 473,
+        "outputRate": 0.9824046920821115,
+        "scoreRate": 0.46236559139784944,
+        "missingWithFollowup": 9,
+        "origins": 251,
+        "intervals": 73,
+        "rounds": 17,
+        "maeMs": 37501986.81395349,
+        "medianMs": 5238975,
+        "maxMs": 1029994036,
+        "intervalMaeMs": 37488976.41374269,
+        "roundMaeMs": 39033104.91476554,
+        "early": 35,
+        "late": 438,
+        "inBracket": 282,
+        "inBracketRate": 0.5961945031712473,
+        "outsideMs": 30738115.035940804,
+        "reasons": {
+          "有效测速不足": 12,
+          "神力插值": 473,
+          "转生、环境变化或下降": 420,
+          "间隔为零或超过 24 小时": 112,
+          "当前环境不可用": 6
+        }
+      },
+      {
+        "model": "M3",
+        "total": 1023,
+        "outputs": 1005,
+        "count": 473,
+        "outputRate": 0.9824046920821115,
+        "scoreRate": 0.46236559139784944,
+        "missingWithFollowup": 9,
+        "origins": 251,
+        "intervals": 73,
+        "rounds": 17,
+        "maeMs": 37876505.63213531,
+        "medianMs": 5556564,
+        "maxMs": 1029994036,
+        "intervalMaeMs": 37867050.6999269,
+        "roundMaeMs": 39284837.72429322,
+        "early": 29,
+        "late": 444,
+        "inBracket": 278,
+        "inBracketRate": 0.587737843551797,
+        "outsideMs": 30977962.638477802,
+        "reasons": {
+          "有效测速不足": 12,
+          "神力插值": 473,
+          "转生、环境变化或下降": 420,
+          "间隔为零或超过 24 小时": 112,
+          "当前环境不可用": 6
+        }
+      },
+      {
+        "model": "M4",
+        "total": 1023,
+        "outputs": 1005,
+        "count": 473,
+        "outputRate": 0.9824046920821115,
+        "scoreRate": 0.46236559139784944,
+        "missingWithFollowup": 9,
+        "origins": 251,
+        "intervals": 73,
+        "rounds": 17,
+        "maeMs": 37751305.30655391,
+        "medianMs": 5437741,
+        "maxMs": 1029994036,
+        "intervalMaeMs": 37746401.25475146,
+        "roundMaeMs": 39167227.11451381,
+        "early": 35,
+        "late": 438,
+        "inBracket": 281,
+        "inBracketRate": 0.5940803382663847,
+        "outsideMs": 30933614.507399578,
+        "reasons": {
+          "有效测速不足": 12,
+          "神力插值": 473,
+          "转生、环境变化或下降": 420,
+          "间隔为零或超过 24 小时": 112,
+          "当前环境不可用": 6
+        }
+      }
+    ],
+    "consistency": [
+      {
+        "model": "M0",
+        "count": 963,
+        "mismatches": 0
+      },
+      {
+        "model": "M1",
+        "count": 1005,
+        "mismatches": 132
+      },
+      {
+        "model": "M2",
+        "count": 1005,
+        "mismatches": 132
+      },
+      {
+        "model": "M3",
+        "count": 1005,
+        "mismatches": 0
+      },
+      {
+        "model": "M4",
+        "count": 1005,
+        "mismatches": 0
+      }
+    ]
+  }
+}
