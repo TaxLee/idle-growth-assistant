@@ -2,6 +2,8 @@
 
 在自己的浏览器里记下等级、复核神力、比较不同轮次。简体中文，支持离线使用。双击 [Start.command](Start.command) 后打开[新版计算器](http://127.0.0.1:5183/calculator)。首次启动时请保持终端窗口打开。
 
+**2027-01-02.3 转生属性截图**　计算器的「属性目标」始终展开。点「识别属性截图」，可同时选择同一面板上下滚动时截取的多张竖屏图。请核对左侧蓝色当前值。物理和法术取加成较高的一项，显示百分数除以 1.25 得到加成原值，暴击伤害取对应一项。点「确认填入」只更新原值，保留目标，不会自动保存实测。
+
 **2027-01-02.2 网页版**
 
 [GitHub Pages](https://taxlee.github.io/idle-growth-assistant/) 和 [Netlify](https://idle-growth-tool.netlify.app/calculator) 均可从六个页面直接进入。两个网站和本机各自保存数据，换网址前请导出 JSON，在新网址选择空档恢复。首次联网打开「设置」，等离线和截图识别均就绪后再断网。
@@ -103,6 +105,7 @@
 - 交付包包含可直接使用的生产文件。启动器只需 Node.js 22 或以上，推荐使用 Node.js 24。已有同一份预览时会核对版本并复用。端口被其他应用占用时会停止启动。
 - 保存完整目录，包括 `dist` 和 `scripts`。移动整套文件时先关闭原来的预览终端。日常使用无需重新编译。
 - 源码开发使用 Node.js 24.15 或更高的 24.x、npm 11 和仓库锁文件。在本目录执行 `npm ci`。用 `npm run dev` 启动 5184 开发预览。开发地址有独立存储，开发预览不安装离线包。
+- 本机转生截图回归使用 `fixtures/转生属性截图1.PNG` 和 `fixtures/转生属性截图2.PNG`。运行 `npm run test:ui -- e2e/recognition.spec.ts -g 本机转生属性截图`，断网核对单图、双图、反序、确认回填与刷新。两图都缺失时跳过实图用例，仅缺一张时测试报错。样例不进入应用构建。
 - 修改源码后执行 `npm run build` 和 `npm run check:release`，再运行启动器。其他系统可在项目目录执行 `node scripts/launch.mjs` 并打开终端显示的网址。
 - 需要完整验证时先执行 `npx playwright install chromium webkit`，再运行 `npm run verify`。用 `npm run verify:launch` 检查重复启动与浏览器重开。使用独立测试配置。若预览正从解压后的目录运行，可在相同构建的开发目录执行 `npm run verify:launch -- "/路径/已安装目录"`，启动器与发布清单不一致时会停止验证。
 - 用 `npm run verify:upgrade -- "/路径/2026-12-30.1/idle-growth-assistant"` 复核双页离线升级，用 `npm run benchmark:receipts` 测量含累积预测凭据的旧档。详情和三版对照命令见[复跑方法](docs/PARITY_REVIEW.md#怎样复跑)。

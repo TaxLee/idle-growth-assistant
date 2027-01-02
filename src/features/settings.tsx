@@ -21,6 +21,11 @@ function ReleaseNotes() {
         <ul aria-label="版本记录">
           <li>
             <strong>{version}</strong>{' '}
+            计算器始终显示五项属性。修复转生截图中升级箭头和括号导致的漏读，选取同一面板的多张截图后可以一起核对。
+            <Link to="/calculator#attributes">核对属性原值</Link>
+          </li>
+          <li>
+            <strong>2027-01-01.6</strong>{' '}
             历史记录可独立浏览，攻略按问题查找。预测验证和旧版导出移入高级工具。修正属性变化后的日均增速和多轮估算。
             <Link to="#advanced">查看高级工具</Link>
           </li>

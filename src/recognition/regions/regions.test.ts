@@ -9,9 +9,9 @@ function block(id: Region['id'], text: string, image = 0): Result {
   if (!region) throw Error('未找到测试分区')
   return { region, text, confidence: 95, image, name: '面板' + (image + 1) + '.png' }
 }
-const line = (text: string, x: number, y: number) => ({
+const line = (text: string, x: number, y: number, height = 26) => ({
   text,
-  bbox: { x0: x, x1: x + 96, y0: y, y1: y + 26 },
+  bbox: { x0: x, x1: x + 96, y0: y, y1: y + height },
 })
 
 describe('战斗区域各自提供证据', () => {
@@ -91,6 +91,84 @@ describe('同一次选取的转生面板', () => {
       'attributes',
       texts.map((t, i) => block('panel', t, i)),
     )
+  it('竖排的当前值可带独立箭头，加成标题可带截断的左括号，原文和来源顺序不变', () => {
+    const first = {
+      ...block('panel', '物理 加 成\n(+\n27,750.00\n>>', 0),
+      lines: [
+        line('生命 值', 224, 151, 35),
+        line('>', 416, 209),
+        line('15,382.00', 225, 210),
+        line('物理 暴 击 伤害', 223, 566, 35),
+        line('22,200.00', 223, 625),
+        line('>', 416, 624),
+        line('物理 加 成', 223, 1534, 35),
+        line('(+', 447, 1541),
+        line('27,750.00', 223, 1593),
+        line('>>', 416, 1593),
+      ],
+    }
+    const second = {
+      ...block('panel', '法术加成\n(+\n0.00\n>', 1),
+      lines: [
+        line('法 术 加 成', 224, 438, 35),
+        line('(+', 447, 445),
+        line('0.00', 223, 497),
+        line('>', 416, 497),
+        line('物理 加 成', 223, 577, 35),
+        line('(+', 447, 584),
+        line('27,750.00', 223, 636),
+        line('>', 416, 635),
+        line('攻击 力', 223, 715, 35),
+        line('>>', 416, 774),
+        line('22,200.00', 223, 774),
+        line('经 验 加 成', 223, 853, 35),
+        line('27,536.00', 223, 912),
+        line('>', 416, 912),
+      ],
+    }
+    const result = parse('attributes', [first, second])
+    expect(result.panel).toEqual({
+      exp: '27536',
+      attack: '22200',
+      bonus: '22200',
+      crit: '22200',
+      other: '15382',
+    })
+    expect(result.warnings).toEqual([])
+    expect(result.text).toContain(first.text)
+    expect(result.text).toContain(second.text)
+    expect(result.evidence?.bonus?.text).toContain(
+      '面板1.png · 物理加成 27,750.00%\n面板2.png · 物理加成 27,750.00%',
+    )
+    expect(result.evidence?.crit?.text).toContain('面板1.png · 物理暴击伤害 22,200.00%')
+  })
+  it.each(['>> 200.00', '100.00 >> 200.00', '100.00 (+5.00%)', '1,00.00 >', '100.0 >>'])(
+    '竖排数值含下一档、额外加成或不完整数字时不回填 %s',
+    (value) => {
+      const result = parse('attributes', [
+        { ...block('panel', ''), lines: [line('生命值', 10, 10), line(value, 10, 51)] },
+      ])
+      expect(result.panel).toEqual({})
+    },
+  )
+  it('右侧箭头或括号撑宽行框时，不能按整行中线把错列数字配给标题', () => {
+    const result = parse('attributes', [
+      {
+        ...block('panel', ''),
+        lines: [
+          line('生命值', 180, 10),
+          line('100.00', 70, 51),
+          line('>', 290, 51),
+          line('物理加成', 70, 100),
+          line('(+', 290, 100),
+          line('125.00', 180, 141),
+          line('法术加成', 70, 190),
+          line('0.00', 70, 231),
+        ],
+      },
+    ])
+    expect(result.panel).toEqual({})
+  })
   it('合并滚动前后读数，取较大加成所对应的暴伤而非最大暴伤', () => {
     const picked = panel(
       '经验加成 4,184.00%\n攻击力 3,148.00%\n物理加成 100.00%\n物理暴击伤害 3,096.00%',

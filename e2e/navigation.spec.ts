@@ -205,7 +205,7 @@ test('精简入口可离线使用，完整历史只在需要时列出，默认�
   await link(page, '计算器').click()
   await expect(field(page, '观测等级')).toBeInViewport({ ratio: 1 })
   await expect(button(page, '保存本次记录')).toBeInViewport({ ratio: 1 })
-  await expect(field(page, '经验原值')).toBeHidden()
+  await expect(field(page, '经验原值')).toBeVisible()
   await importText(
     page,
     '2026.12.10\n23:00 1\n23:10 200\n2026.12.11\n00:00 1000000\n06:00 1100000\n12:00 1200000\n12:05 1300000',

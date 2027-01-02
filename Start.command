@@ -1,7 +1,7 @@
 #!/bin/bash
 set -eu
 cd -- "$(dirname -- "$0")"
-launcher_version='2027-01-02.2'
+launcher_version='2027-01-02.3'
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin"
 
 start_with_node() {

@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
@@ -77,6 +78,68 @@ test('断网首选图，拒绝空文件、取消识别及重选均保留手填�
   await expect(page.locator('.account')).toHaveAccessibleName(/，0 条记录$/)
 })
 
+const directory = process.env.JOURNAL_OCR_CASES
+const photos = ['转生属性截图1.PNG', '转生属性截图2.PNG'].map((name) =>
+  join(process.cwd(), 'fixtures', name),
+)
+const hasPanelPhotos = photos.some((path) => existsSync(path))
+if (directory || hasPanelPhotos) test.use({ trace: 'off', screenshot: 'off', video: 'off' })
+
+test.describe('本机转生属性截图', () => {
+  test.skip(!hasPanelPhotos, '当前副本没有本机转生截图样例')
+
+  test('离线单图只读可见项，双图顺序不影响五项原值，确认后才回填', async ({ page }) => {
+    test.setTimeout(150000)
+    await offline(page)
+    const table = page.getByRole('table', { name: '五项属性原值和目标' })
+    const card = region(page, '转生截图识别')
+    const fields = [
+      ['经验加成', '经验', '27536'],
+      ['攻击力', '攻击力', '22200'],
+      ['物法加成', '物理／法术加成', '22200'],
+      ['暴击伤害', '暴击伤害', '22200'],
+      ['生命值', '生命值', '15382'],
+    ] as const
+    await button(page, '识别属性截图').click()
+    await table.getByLabel('攻击力目标').fill('24000')
+    async function check(files: string[], missing: string[] = []) {
+      await card.getByLabel('选择转生截图').setInputFiles(files)
+      await expect(card.getByText('核对转生截图')).toBeVisible({ timeout: 30000 })
+      for (const [name, column, expected] of fields) {
+        const preview = card.getByLabel(name + '原值')
+        if (missing.includes(name)) {
+          await expect(preview).toBeDisabled()
+          await expect(preview).toHaveValue('')
+        } else {
+          await expect(preview).toBeEnabled()
+          await expect(preview).toHaveValue(expected)
+        }
+        await expect(table.getByLabel(column + '原值')).toHaveValue('')
+      }
+    }
+    await check([photos[0]], ['经验加成', '攻击力'])
+    await button(page, '重新选图').click()
+    await check([photos[1]], ['暴击伤害', '生命值'])
+    await button(page, '重新选图').click()
+    await check(photos.toReversed())
+    await button(page, '重新选图').click()
+    await check(photos)
+    await noOverflow(page)
+    await button(page, '确认填入').click()
+    await expect(card).toHaveCount(0)
+    await expect(table.getByLabel('经验原值')).toBeFocused()
+    for (const [, column, expected] of fields)
+      await expect(table.getByLabel(column + '原值')).toHaveValue(expected)
+    await expect(table.getByLabel('攻击力目标')).toHaveValue('24000')
+    await expect(page.locator('.account')).toHaveAccessibleName(/，0 条记录$/)
+    await noOverflow(page)
+    await page.reload()
+    await expect(table).toBeVisible()
+    for (const [, column, expected] of fields)
+      await expect(table.getByLabel(column + '原值')).toHaveValue(expected)
+  })
+})
+
 // The optional directory may contain unrelated images. Never enumerate it.
 // Only the seven versioned reference inputs are allowed in this suite.
 const examples = [
@@ -96,8 +159,6 @@ async function reference(directory: string, file: (typeof examples)[number]['fil
   return { name: 'battle.png', mimeType: 'image/png', buffer }
 }
 
-const directory = process.env.JOURNAL_OCR_CASES
-if (directory) test.use({ trace: 'off', screenshot: 'off', video: 'off' })
 if (directory)
   test.describe('本机战斗截图样本', () => {
     test('离线核对各阶段等级与经验，重新选择不会写入表单或记录', async ({ page }, info) => {

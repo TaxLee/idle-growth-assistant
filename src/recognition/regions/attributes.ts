@@ -19,13 +19,22 @@ function panelRows(result: Result) {
   const groups = positioned(result.lines)
   return groups.map(({ text, bbox }, i) => {
     const next = groups[i + 1]
-    if (!next || !labels.some((label) => label === compact(text))) return text
+    // The crop can end just inside the grey modifier beside a bonus title.
+    const heading = compact(text)
+    const title = heading.replace(/^(物理加成|法术加成)\(\+$/, '$1')
+    if (!next || !labels.some((label) => label === title)) return text
     const height = bbox.y1 - bbox.y0
     const gap = next.bbox.y0 - bbox.y1
+    if (gap < 0 || gap > height * 1.25) return text
+    // Only a trailing upgrade arrow is decoration. A second value after it
+    // must still fail the full numeric check in reviewedAttributes.
+    const row = compact(next.text)
+    const value = row.replace(/>{1,2}$/, '')
+    // Right-hand fragments widen the OCR box, so only its left edge is reliable.
+    const left = Math.abs(next.bbox.x0 - bbox.x0) <= height
     const centers = Math.abs(next.bbox.x0 + next.bbox.x1 - bbox.x0 - bbox.x1) / 2
-    const aligned = Math.abs(next.bbox.x0 - bbox.x0) <= height || centers <= height * 0.6
-    // A stacked current value sits immediately below a left-aligned or centered title.
-    return aligned && gap >= 0 && gap <= height * 1.25 ? text + ' ' + next.text : text
+    const centered = heading === title && row === value && centers <= height * 0.6
+    return left || centered ? title + ' ' + value : text
   })
 }
 

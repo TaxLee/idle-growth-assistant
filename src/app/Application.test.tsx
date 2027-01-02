@@ -86,6 +86,7 @@ it('近期日志包括首发之前的更新和五维、预测等直达入口', a
   const history = within(notes).getByRole('list')
   const releases = [...history.querySelectorAll('li strong')].map((item) => item.textContent)
   expect(releases.slice(1)).toEqual([
+    '2027-01-01.6',
     '2027-01-01.5',
     '2027-01-01.4',
     '2027-01-01.3',
@@ -107,6 +108,7 @@ it('近期日志包括首发之前的更新和五维、预测等直达入口', a
     '2026-12-14.1',
   ])
   for (const [name, path] of [
+    ['核对属性原值', '/calculator#attributes'],
     ['查看成长曲线', '/overview#curves'],
     ['选五维目标', '/forecast?view=attributes'],
     ['去预测', '/forecast'],

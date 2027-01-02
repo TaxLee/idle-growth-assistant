@@ -30,8 +30,6 @@ type Example = { mode: Exclude<Mode, 'personal'>; fields: Inputs }
 
 function focusTarget(id: string) {
   const input = document.getElementById(id)
-  const panel = input?.closest('details')
-  if (panel) panel.open = true
   input?.focus({ preventScroll: true })
   input?.scrollIntoView?.({ block: 'center' })
 }
@@ -231,8 +229,6 @@ export default function Calculator() {
         />
       </div>
       <Attributes
-        key={trial?.mode ?? changes.fields.editId ?? 'personal'}
-        expanded={!!trial || editing}
         editor={editor}
         result={result}
         action={

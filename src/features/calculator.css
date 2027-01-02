@@ -245,23 +245,12 @@
   padding: 8px var(--calc-inset);
   gap: var(--calc-gap);
 }
+.calc-attributes-row > .row {
+  flex: 1;
+  row-gap: 2px;
+}
 .calc-attributes-row > button {
-  float: right;
-  margin-inline-start: 6px;
   min-height: 44px;
-}
-.calc-panel > summary {
-  min-height: 44px;
-  overflow: hidden;
-  list-style-position: inside;
-}
-.calc-panel > summary span {
-  display: inline-block;
-  margin-inline-start: 6px;
-  font-weight: 500;
-}
-.calc-panel > .calc-table {
-  clear: both;
 }
 .calc-table {
   border-radius: 8px;
@@ -489,13 +478,11 @@
 .calc-input input {
   min-height: 44px;
 }
-.calc-panel summary,
 .calc-author summary {
   font-weight: 600;
   color: var(--ink);
   cursor: pointer;
 }
-.calc-panel[open] > :not(summary),
 .calc-author details[open] > :not(summary) {
   margin-block-start: 12px;
 }

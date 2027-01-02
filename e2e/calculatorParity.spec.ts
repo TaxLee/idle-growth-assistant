@@ -175,7 +175,9 @@ test('作者里程碑按需展开，收起提示后仍可核对目标、教程�
   expect((await backup(page)).observations).toHaveLength(0)
 })
 
-test('快记与预计时间同屏，单份实测保留时间和修改入口，属性可用键盘展开', async ({ page }) => {
+test('快记与预计时间同屏，单份实测保留时间和修改入口，属性常显且可用键盘直达', async ({
+  page,
+}) => {
   await page.clock.setFixedTime(new Date(at('13:06:00') + '+08:00'))
   await page.goto('/calculator')
   const level = field(page, '观测等级')
@@ -194,8 +196,9 @@ test('快记与预计时间同屏，单份实测保留时间和修改入口，�
   await expect(level).toBeInViewport({ ratio: 1 })
   await expect(button(page, '保存本次记录')).toBeInViewport({ ratio: 1 })
   await expect(button(page, '修正上次')).toBeInViewport({ ratio: 1 })
-  await expect(page.getByText('属性目标', { exact: true })).toHaveCount(1)
-  await page.getByText('属性目标', { exact: true }).press('Enter')
+  await expect(page.getByRole('heading', { name: '属性目标' })).toBeVisible()
   await expect(field(page, '经验原值')).toBeVisible()
+  await link(page, '去填属性').press('Enter')
+  await expect(field(page, '经验原值')).toBeFocused()
   await noOverflow(page)
 })

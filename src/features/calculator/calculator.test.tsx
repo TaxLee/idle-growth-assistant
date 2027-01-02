@@ -428,16 +428,17 @@ it('截图回填后改为相邻时间可直接保存', async () => {
   })
 })
 
-it('空档按需填写属性，快捷入口展开并聚焦原值；教程保留在设置', () => {
+it('空档直接显示五项属性，标题不可收起，快捷入口聚焦原值', () => {
   start()
-  const original = screen.getByLabelText('经验原值')
-  const panel = original.closest('details')
-  expect(panel?.open).toBe(false)
+  const panel = within(screen.getByRole('region', { name: '属性目标' }))
+  const table = panel.getByRole('table', { name: '五项属性原值和目标' })
+  expect(table.closest('details')).toBeNull()
+  expect(within(table).getAllByRole('textbox')).toHaveLength(10)
+  expect(panel.getByRole('button', { name: '识别属性截图' })).toBeTruthy()
   expect(screen.getByLabelText('每分钟经验收益').closest('details')?.open).toBe(false)
   expect(screen.queryByRole('button', { name: '打开教程' })).toBeNull()
   fireEvent.click(screen.getByRole('link', { name: '去填属性' }))
-  expect(panel?.open).toBe(true)
-  expect(document.activeElement).toBe(original)
+  expect(document.activeElement).toBe(panel.getByLabelText('经验原值'))
 })
 
 it('已有实测与手填目标时先展示已存预测，表单可补填，去掉重复的大字目标与战报', () => {
@@ -464,7 +465,7 @@ it('已有实测与手填目标时先展示已存预测，表单可补填，去�
   ])
 })
 
-it('恢复已填记录时收起正常的收益与属性，保留有误的字段可见', () => {
+it('恢复已填记录后属性常显，收益仍只在有误时展开', () => {
   const fact = {
     level: '100000',
     observedAt: '2026-12-04T06:00',
@@ -475,7 +476,10 @@ it('恢复已填记录时收起正常的收益与属性，保留有误的字段�
   scenes.calculator = { ...fact, 'current.attack': '100', 'target.attack': '250' }
   start()
   expect(screen.getByLabelText('每分钟经验收益').closest('details')?.open).toBe(false)
-  expect(screen.getByLabelText('攻击力原值').closest('details')?.open).toBe(false)
+  const attack = screen.getByRole<HTMLInputElement>('textbox', { name: '攻击力原值' })
+  expect(attack.closest('details')).toBeNull()
+  expect(attack.value).toBe('100')
+  expect(screen.getByText('原值 1/5 · 目标 1/5')).toBeTruthy()
   cleanup()
   scenes.calculator = {
     ...fact,
@@ -485,7 +489,8 @@ it('恢复已填记录时收起正常的收益与属性，保留有误的字段�
   }
   start()
   expect(screen.getByLabelText('经验单位').closest('details')?.open).toBe(true)
-  expect(screen.getByLabelText('攻击力原值').closest('details')?.open).toBe(true)
+  expect(screen.getByRole<HTMLInputElement>('textbox', { name: '攻击力目标' }).value).toBe('50')
+  expect(screen.getByText('攻击力目标不能低于原值。')).toBeTruthy()
 })
 
 it('快记、目标共用标题与标签，已存预测和修正共用一份实测起点', () => {
